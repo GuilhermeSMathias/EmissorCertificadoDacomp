@@ -31,3 +31,9 @@
 - **Decisão:** nome, sigla, cidade, fundo e cursos em `certificado.*` (`GestaoProperties`), sobrescrevíveis por variável de ambiente. O frontend mantém textos DACOMP fixos e a lista de cursos duplicada em `frontend/src/cursos.js` (sem endpoint de configuração).
 - **Motivo:** troca de gestão sem mexer em Java/HTML no backend; um endpoint de configuração para o frontend não se pagava com dois cursos.
 - **Revisitar se:** os cursos mudarem com frequência ou houver mais de uma gestão usando o sistema.
+
+## D-07 — Participante externo marcado no próprio RA (`EXTERNO`), sem campo novo (2026-11-27)
+- **Contexto:** a F8 tornou o RA obrigatório, mas palestrantes e alunos de outras instituições não têm RA.
+- **Decisão:** o valor `EXTERNO` (sem diferenciar maiúsculas) na célula/campo do RA marca o externo. Sem coluna `Tipo` nem campo novo nos DTOs; no unitário, um checkbox no frontend envia `EXTERNO`. Externo não tem curso (com curso é erro/400). Regra em `RegistroAcademico` (backend) e `registroAcademico.js` (frontend).
+- **Motivo:** contrato HTTP e formato do CSV inalterados; a diretoria só aprende uma convenção.
+- **Revisitar se:** surgirem outros tipos de participante (ex.: palestrante com texto próprio no certificado) ou na F5, quando o banco puder ter um campo de tipo.
