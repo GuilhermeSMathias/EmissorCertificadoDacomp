@@ -1,0 +1,84 @@
+---
+id: F5a
+titulo: Banco de dados e histórico das emissões
+status: aprovada        # rascunho | aprovada | em andamento | concluída
+branch: feature/F5-banco-dados
+criada: 2026-11-27
+---
+
+# F5a — Banco de dados e histórico das emissões
+
+## 1. Problema
+Hoje o único registro do que foi emitido é a planilha do Sheets (texto solto, sem identidade de evento nem de pessoa) e os PDFs no Drive. Não dá para saber, de forma confiável, quantos certificados uma pessoa já recebeu nem montar as próximas fases (cadastro de eventos F5b, emissão pelo banco F5c, check-in F6) sem uma base estruturada. A F5a cria o banco PostgreSQL e passa a gravar nele cada certificado enviado, sem mudar nada na tela.
+
+## 2. Comportamento esperado
+1. A diretoria emite como hoje (lote por CSV ou unitário pelo formulário). Nada muda no frontend.
+2. Para cada certificado com status **ENVIADO**, além do Sheets, o backend grava no banco:
+   - o **evento** (reconhecido por nome + data de início; cria se não existir);
+   - o **participante** (reconhecido pelo e-mail; cria se não existir, atualiza nome/RA/curso se existir);
+   - a **participação** (o vínculo evento ↔ participante, com horas, curso, tipo e data/hora da emissão).
+3. EXISTENTE e ERRO **não** gravam nada no banco (igual ao Sheets).
+4. Se o banco falhar durante a emissão, o erro é logado e a emissão segue (igual ao Sheets): o participante recebe o certificado e o relatório mostra ENVIADO.
+5. O backend **não sobe** sem banco: o Flyway cria/atualiza as tabelas na inicialização.
+
+## 3. Critérios de aceitação
+- [ ] CA1: Dado um banco vazio, quando o backend sobe, então o Flyway aplica `V1__schema_inicial.sql` e cria `evento`, `participante` e `participacao`.
+- [ ] CA2: Dado um lote com 3 linhas ENVIADO, 1 EXISTENTE e 1 ERRO, quando é processado, então o banco fica com 1 evento, 3 participantes e 3 participações; EXISTENTE e ERRO não aparecem.
+- [ ] CA3: Dado um evento "Semana Acadêmica" com início 2026-10-05 já gravado, quando outro lote ou um unitário do mesmo nome (comparado após `trim`) e mesma data de início é emitido, então ele reaproveita o evento existente e atualiza `dataFim` e `cargaHoraria` para os da emissão mais recente.
+- [ ] CA4: Dado o mesmo nome com outra data de início, quando emitido, então um **novo** evento é criado.
+- [ ] CA5: Dado um participante já gravado com `Ana@UTFPR.edu.br`, quando um certificado é enviado para `ana@utfpr.edu.br`, então o participante é reaproveitado (e-mail comparado sem diferenciar maiúsculas, gravado em minúsculas e sem espaços) e nome, RA e curso são atualizados para os da emissão atual.
+- [ ] CA6: Dado um participante externo (`EXTERNO`), quando o certificado é enviado, então o participante é gravado com `ra = 'EXTERNO'` e `curso` nulo, e a participação com `curso` nulo.
+- [ ] CA7: Dado um lote com horas por linha (F2), quando emitido, então cada participação guarda as horas efetivas daquela linha (as da coluna `Horas` ou, sem ela, a carga do formulário).
+- [ ] CA8: Dado que o par (evento, participante) já tem participação, quando um novo ENVIADO ocorre para o mesmo par (reemissão após apagar o PDF no Drive), então a participação existente é atualizada (horas, curso, `emitidoEm`) e não é duplicada.
+- [ ] CA9: Dado que o banco lança exceção ao gravar, quando uma linha é enviada, então o erro é logado com o nome do participante, o resultado continua ENVIADO e as linhas seguintes do lote são processadas (Gmail, Drive e Sheets mockados no teste).
+- [ ] CA10: Dado o CSV e o formulário atuais, quando emitidos, então o relatório, o Sheets e a anti-duplicação no Drive se comportam exatamente como antes (suíte atual verde).
+
+## 4. Fora do escopo
+- Cadastro de eventos/participantes pela tela e endpoints CRUD (F5b).
+- Emitir a partir do banco e ativar `FonteDadosBancoStrategy` (F5c).
+- Importar o histórico antigo do Sheets. Usar o banco na anti-duplicação (continua sendo o Drive).
+- Gravar EXISTENTE/ERRO (auditoria de tentativas). Qualquer mudança no frontend ou no Sheets.
+- Status PENDENTE/APROVADA de participação (vem com a F6).
+
+## 5. Contrato
+- **Endpoints:** nenhum novo ou alterado.
+- **Schema (`V1__schema_inicial.sql`, PostgreSQL):**
+  - `evento(id BIGSERIAL PK, nome VARCHAR(255) NOT NULL, data_inicio DATE NOT NULL, data_fim DATE NULL, carga_horaria NUMERIC(7,2) NOT NULL, criado_em TIMESTAMPTZ NOT NULL, UNIQUE(nome, data_inicio))`
+  - `participante(id BIGSERIAL PK, nome VARCHAR(255) NOT NULL, email VARCHAR(320) NOT NULL UNIQUE, ra VARCHAR(30) NOT NULL, curso VARCHAR(20) NULL, criado_em TIMESTAMPTZ NOT NULL, atualizado_em TIMESTAMPTZ NOT NULL)`; `curso` = código (`SI`, `CDIA`), nulo para externo.
+  - `participacao(id BIGSERIAL PK, evento_id BIGINT NOT NULL FK, participante_id BIGINT NOT NULL FK, tipo VARCHAR(20) NOT NULL, horas NUMERIC(7,2) NOT NULL, curso VARCHAR(20) NULL, emitido_em TIMESTAMPTZ NOT NULL, UNIQUE(evento_id, participante_id))`; `tipo` = `TipoParticipacao` (hoje sempre `OUVINTE`).
+- **Configuração:** `spring.datasource.url=${DB_URL}`, `username=${DB_USER}`, `password=${DB_PASSWORD}`, `spring.jpa.hibernate.ddl-auto=validate`, `spring.jpa.open-in-view=false`, pool Hikari pequeno (máx. 5, por causa do Neon free). Em dev, os `DB_*` ficam no `secrets.properties` e apontam para o Docker local; no Render, ficam no painel (Neon exige `?sslmode=require`).
+- **Dependências (`pom.xml`):** starter de Data JPA, starter de Flyway do Boot 4 + `flyway-database-postgresql`, driver `postgresql` (runtime), `h2` (test).
+- **Dev local:** `docker-compose.yml` na raiz com `postgres:17` (usuário/senha locais de desenvolvimento, sem segredo real).
+- **Compatibilidade:** frontend, CSV, Sheets e respostas HTTP inalterados. Deploy exige o banco Neon e as variáveis `DB_*` no Render **antes** de subir o backend novo.
+
+## 6. Impacto no código
+| Arquivo | Mudança |
+|---|---|
+| `backend/pom.xml`, `application*.properties`, `secrets.properties.example` | dependências e `spring.datasource.*` / `DB_*` |
+| `docker-compose.yml` (raiz) | Postgres local |
+| `resources/db/migration/V1__schema_inicial.sql` | schema |
+| `backend/.../entity/` (novo) | `EventoEntity`, `ParticipanteEntity`, `ParticipacaoEntity` (o `model/` continua como modelo de emissão) |
+| `backend/.../repository/` (novo) | `EventoRepository`, `ParticipanteRepository`, `ParticipacaoRepository` |
+| `backend/.../service/HistoricoEmissaoService.java` (novo) | `registrarEnvio(...)`: upsert de evento, participante e participação numa transação; engole e loga exceção |
+| `service/EmissaoService.java` | chama `registrarEnvio` ao lado de `sheetsService.registrarEmissao` (lote e unitário) |
+| testes | `@DataJpaTest` com H2 (modo PostgreSQL) + Flyway; `HistoricoEmissaoService` e `EmissaoServiceTest` com mocks |
+
+## 7. Riscos e regras críticas tocadas
+- **Efeitos reais:** nenhum fluxo novo de Gmail/Drive/Sheets; a anti-duplicação (nome do arquivo no Drive) e as pastas não mudam.
+- **Falha silenciosa nova:** como no Sheets, um ENVIADO pode ficar sem registro no banco. Fica logado como erro; vai para `armadilhas.md`.
+- **Startup:** sem banco o backend não sobe, inclusive `contextLoads` (passa a precisar de Postgres além das `GOOGLE_*`). Testes de controller (`@WebMvcTest`) não são afetados.
+- **H2 x PostgreSQL:** a migração deve usar SQL comum aos dois (sem tipos exclusivos do Postgres).
+- **Neon free:** suspende quando ocioso; a primeira gravação após inatividade pode demorar alguns segundos (cabe no fluxo, que já é lento por causa do Gmail).
+- **Segredos:** URL e senha do banco nunca no repositório.
+
+## 8. Perguntas em aberto
+Respondidas com o desenvolvedor em 2026-11-27: divisão F5a/F5b/F5c; Neon; Flyway + H2; Sheets continua, sem importar o histórico; banco falha → loga e segue; participante pelo e-mail; só ENVIADO; evento por nome + data de início; banco obrigatório na inicialização; Docker local.
+Detalhes propostos nesta spec (confirmados na aprovação, 2026-11-27):
+- [x] P1: participante guarda os dados **da emissão mais recente** (nome, RA, curso) e a participação guarda o curso e as horas **daquela emissão**.
+- [x] P2: reemissão do mesmo par evento/participante **atualiza** a participação (CA8), em vez de criar outra.
+- [x] P3: nome do evento comparado **exatamente** após `trim` (diferencia maiúsculas, como a pasta do Drive).
+
+## 9. Plano de implementação
+Preenchido por `/planejar`.
+
+## 10. Registro de execução

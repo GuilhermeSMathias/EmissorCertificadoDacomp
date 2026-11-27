@@ -9,19 +9,21 @@ Atualize esta tabela sempre que uma spec mudar de status.
 | F2 | Planilha com horas por participante (lote com cargas horárias diferentes) | F1 | concluída | [F2-horas-por-participante.md](../specs/F2-horas-por-participante.md) |
 | F3 | Eventos longos: data de início e fim | — | concluída | [F3-eventos-longos.md](../specs/F3-eventos-longos.md) |
 | F4 | Gestão configurável (nome, sigla, cidade, fundo, cursos) e curso por participante na planilha | F2 | concluída | [F4-gestao-configuravel-e-curso.md](../specs/F4-gestao-configuravel-e-curso.md) |
-| F5 | Banco de dados (PostgreSQL + JPA): eventos, participantes, histórico; ativar `FonteDadosBancoStrategy` | F1 | backlog | — |
-| F6 | Check-in via QR Code com painel de aprovação e emissão em massa | F5 | backlog | — |
+| F5a | Banco de dados (PostgreSQL no Neon, JPA, Flyway) e histórico: toda emissão ENVIADO grava evento, participante e participação; sem mudança na tela | F1 | aprovada | [F5a-historico-no-banco.md](../specs/F5a-historico-no-banco.md) |
+| F5b | Cadastro de eventos pela tela (criar, listar, editar), endpoints protegidos por `X-API-KEY` | F5a | backlog | — |
+| F5c | Emissão a partir do banco: escolher evento cadastrado e emitir para os participantes dele; ativar `FonteDadosBancoStrategy` | F5b | backlog | — |
+| F6 | Check-in via QR Code com painel de aprovação e emissão em massa | F5a, F5b | backlog | — |
 | F7 | Qualidade e segurança: testes com mocks, validação de DTOs, tratamento de erros, autenticação | contínuo | backlog | — |
 | F8 | RA obrigatório: RA vazio vira ERRO no lote (hoje é AVISO, regra da F1) e o backend passa a exigir RA no unitário (hoje só o frontend exige); externos por RA = `EXTERNO` | F4 | concluída | [F8-ra-obrigatorio.md](../specs/F8-ra-obrigatorio.md) |
 
 ## Ordem sugerida
-F1 → F2 → F4 → F3 → F7 (em paralelo, em pequenas fatias) → F5 → F6
+F1 → F2 → F4 → F3 → F7 (em paralelo, em pequenas fatias) → F5a → F5b → F5c → F6
 
 ## Pontos em aberto (resolver na spec, perguntando ao dono do projeto)
 - ~~**F4:** "modelo de certificado"~~: resolvido em 2026-11-26 (gestão configurável + curso por linha; veja a spec).
 - ~~**F3:** período no certificado, carga total, semestre do Drive~~: resolvido em 2026-11-27 (veja a spec).
 - ~~**F8:** N/A no Sheets, trecho condicional do RA, externos~~: resolvido em 2026-11-27 (veja a spec).
-- **F5:** onde hospedar o PostgreSQL? Precisa de ferramenta de migração (Flyway)?
+- ~~**F5:** hospedagem do PostgreSQL e migração~~: resolvido em 2026-11-27 (Neon, Flyway + H2; F5 dividida em F5a/F5b/F5c, veja a spec da F5a).
 
 ## Backlog da F7 (fatias pequenas)
 Vindos do `/revisar` da F4 (2026-11-26), nenhum bloqueante:
