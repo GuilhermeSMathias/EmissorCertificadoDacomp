@@ -244,7 +244,7 @@ class EmissaoServiceTest {
                 lote("Nome;RA;E-mail\n  Ana   Silva ;1;ana@alunos.utfpr.edu.br\n", 2.0));
 
         assertEquals(StatusEmissao.EXISTENTE, relatorio.getFirst().status());
-        verifyNoInteractions(pdfService, emailService, sheetsService);
+        verifyNoInteractions(pdfService, emailService, sheetsService, historicoService);
         verify(driveService, never()).fazerUploadCertificado(any(), anyString(), anyString());
     }
 
@@ -637,7 +637,7 @@ class EmissaoServiceTest {
                 lote("Nome;RA;E-mail\nEva Externa;EXTERNO;eva@gmail.com\n", 2.0));
 
         assertEquals(StatusEmissao.EXISTENTE, relatorio.getFirst().status());
-        verifyNoInteractions(pdfService, emailService, sheetsService);
+        verifyNoInteractions(pdfService, emailService, sheetsService, historicoService);
         verify(driveService, never()).fazerUploadCertificado(any(), anyString(), anyString());
     }
 
@@ -669,7 +669,7 @@ class EmissaoServiceTest {
                 EVENTO, DATA, null, 2.0, "Eva Externa", "eva@gmail.com", "externo", null));
 
         assertEquals(StatusEmissao.EXISTENTE, resultado.status());
-        verifyNoInteractions(pdfService, emailService, sheetsService);
+        verifyNoInteractions(pdfService, emailService, sheetsService, historicoService);
         verify(driveService, never()).fazerUploadCertificado(any(), anyString(), anyString());
     }
 
@@ -679,6 +679,7 @@ class EmissaoServiceTest {
     @Test
     void deveRegistrarHistoricoSoParaSucessoNoLote() {
         prepararDrive(Set.of("Certificado_Davi_Rocha.pdf"));
+        // Ana, Bruno e Carla: SUCESSO; Davi: EXISTENTE (PDF já no Drive); Eva: ERRO por e-mail inválido (eva@utfpr)
         String csv = """
                 Nome;RA;E-mail
                 Ana Silva;1;ana@alunos.utfpr.edu.br
@@ -787,6 +788,83 @@ class EmissaoServiceTest {
         verifyNoInteractions(historicoService);
     }
 
+    // ---------- Histórico no banco, unitário (F5a: P6, CA6) ----------
+
+    // SUCESSO grava com o curso resolvido, horas = carga do formulário, data de fim e OUVINTE, depois do Sheets
+    @Test
+    void deveRegistrarHistoricoDoUnitarioDepoisDoSheets() {
+        prepararDrive(Set.of());
+        LocalDate fim = DATA.plusDays(2);
+        EmissaoIndividualRequestDTO dto = new EmissaoIndividualRequestDTO(EVENTO, DATA, fim, 3.5,
+                " Ana Silva ", " ana@alunos.utfpr.edu.br ", " a1234567 ", "cdia");
+
+        ResultadoEmissaoDTO resultado = emissaoService.processarEmissaoIndividual(dto);
+
+        assertEquals(new ResultadoEmissaoDTO("Ana Silva", "ana@alunos.utfpr.edu.br", StatusEmissao.SUCESSO, null), resultado);
+        InOrder ordem = inOrder(driveService, pdfService, emailService, sheetsService, historicoService);
+        ordem.verify(driveService).obterOuCriarPastaEvento(EVENTO, DATA);
+        ordem.verify(driveService).listarArquivosNaPasta(PASTA);
+        ordem.verify(pdfService).gerarCertificado(any(), any());
+        ordem.verify(emailService).enviarCertificado("ana@alunos.utfpr.edu.br", "Ana Silva", EVENTO, PDF);
+        ordem.verify(driveService).fazerUploadCertificado(PDF, "Certificado_Ana_Silva.pdf", PASTA);
+        ordem.verify(sheetsService).registrarEmissao("Ana Silva", "a1234567", CDIA_CURTO, DATA, EVENTO, 3.5, fim);
+        ordem.verify(historicoService).registrarEnvio("Ana Silva", "ana@alunos.utfpr.edu.br", "a1234567", "CDIA",
+                EVENTO, DATA, fim, 3.5, 3.5, TipoParticipacao.OUVINTE);
+        ordem.verifyNoMoreInteractions();
+    }
+
+    // Unitário sem curso: grava o padrão SI (F4), como no Sheets
+    @Test
+    void deveRegistrarHistoricoDoUnitarioSemCursoComoSi() {
+        prepararDrive(Set.of());
+
+        emissaoService.processarEmissaoIndividual(unitario("Ana Silva", "ana@alunos.utfpr.edu.br", 2.0));
+
+        verify(historicoService).registrarEnvio("Ana Silva", "ana@alunos.utfpr.edu.br", "12345", "SI",
+                EVENTO, DATA, null, 2.0, 2.0, TipoParticipacao.OUVINTE);
+    }
+
+    // EXISTENTE (PDF já no Drive) não grava no histórico
+    @Test
+    void naoDeveRegistrarHistoricoQuandoUnitarioJaExisteNoDrive() {
+        when(driveService.obterOuCriarPastaEvento(EVENTO, DATA)).thenReturn(PASTA);
+        when(driveService.listarArquivosNaPasta(PASTA)).thenReturn(Set.of("Certificado_Ana_Silva.pdf"));
+
+        ResultadoEmissaoDTO resultado = emissaoService.processarEmissaoIndividual(
+                unitario("Ana Silva", "ana@alunos.utfpr.edu.br", 2.0));
+
+        assertEquals(StatusEmissao.EXISTENTE, resultado.status());
+        verifyNoInteractions(historicoService);
+    }
+
+    // Falha no envio do e-mail (ERRO) não grava no histórico
+    @Test
+    void naoDeveRegistrarHistoricoQuandoEmailDoUnitarioFalha() {
+        prepararDrive(Set.of());
+        doThrow(new RuntimeException("Gmail indisponível"))
+                .when(emailService).enviarCertificado(anyString(), anyString(), anyString(), any());
+
+        ResultadoEmissaoDTO resultado = emissaoService.processarEmissaoIndividual(
+                unitario("Ana Silva", "ana@alunos.utfpr.edu.br", 2.0));
+
+        assertEquals(new ResultadoEmissaoDTO("Ana Silva", "ana@alunos.utfpr.edu.br", StatusEmissao.ERRO, "Gmail indisponível"),
+                resultado);
+        verifyNoInteractions(historicoService, sheetsService);
+    }
+
+    // CA6: externo no unitário grava RA EXTERNO e curso nulo
+    @Test
+    void deveRegistrarHistoricoDoUnitarioExternoComCursoNulo() {
+        prepararDrive(Set.of());
+        EmissaoIndividualRequestDTO dto = new EmissaoIndividualRequestDTO(EVENTO, DATA, null, 2.0,
+                "Eva Externa", "eva@gmail.com", " externo ", null);
+
+        emissaoService.processarEmissaoIndividual(dto);
+
+        verify(historicoService).registrarEnvio(eq("Eva Externa"), eq("eva@gmail.com"), eq("EXTERNO"), isNull(),
+                eq(EVENTO), eq(DATA), isNull(), eq(2.0), eq(2.0), eq(TipoParticipacao.OUVINTE));
+    }
+
     private EmissaoLoteEventoRequestDTO loteComFim(LocalDate dataFim) {
         MockMultipartFile arquivo = new MockMultipartFile("arquivoCsv", "participantes.csv", "text/csv",
                 "Nome;RA;E-mail\nAna Silva;12345;ana@alunos.utfpr.edu.br\n".getBytes(StandardCharsets.UTF_8));
@@ -800,7 +878,7 @@ class EmissaoServiceTest {
     }
 
     private void semEfeitos() {
-        verifyNoInteractions(pdfService, emailService, driveService, sheetsService);
+        verifyNoInteractions(pdfService, emailService, driveService, sheetsService, historicoService);
     }
 
     private EmissaoLoteEventoRequestDTO lote(String csv, Double carga) {

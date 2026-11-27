@@ -216,6 +216,12 @@ public class EmissaoService {
             sheetsService.registrarEmissao(aluno.getNome(), aluno.getRa(), nomeCurtoDoCurso(curso),
                     dto.dataRealizacao(), dto.nomeEvento(), dto.cargaHoraria(), dto.dataFim());
 
+            // Registra no banco (F5a): no unitário, horas = carga do formulário; curso já resolvido (nulo para externo).
+            // Nunca lança: falha do banco é logada e a emissão segue, como no Sheets.
+            historicoService.registrarEnvio(aluno.getNome(), aluno.getEmail(), aluno.getRa(), curso,
+                    dto.nomeEvento(), dto.dataRealizacao(), dto.dataFim(),
+                    dto.cargaHoraria(), dto.cargaHoraria(), TipoParticipacao.OUVINTE);
+
             return new ResultadoEmissaoDTO(aluno.getNome(), aluno.getEmail(), br.edu.utfpr.casis.backend.dto.StatusEmissao.SUCESSO, null);
         } catch (Exception e) {
             log.error("Falha na emissão individual para: {}", aluno.getEmail(), e);
