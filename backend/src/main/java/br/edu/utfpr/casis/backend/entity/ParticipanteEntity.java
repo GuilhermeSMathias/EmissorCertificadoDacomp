@@ -50,9 +50,9 @@ public class ParticipanteEntity {
     private String email;
 
     /**
-     * Registro Acadêmico, ou {@code EXTERNO} para quem não tem RA.
+     * Registro Acadêmico (no máximo 10 caracteres), ou {@code EXTERNO} para quem não tem RA.
      */
-    @Column(name = "ra", nullable = false, length = 30)
+    @Column(name = "ra", nullable = false, length = 10)
     private String ra;
 
     /**

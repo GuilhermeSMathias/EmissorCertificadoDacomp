@@ -179,6 +179,16 @@ class RepositoriosTest {
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 
+    // CA11: a coluna ra tem o mesmo limite do validador (o validate do Hibernate não compara tamanho de VARCHAR)
+    @Test
+    void deveAceitarRaDeDezCaracteresERecusarOnzeQuandoGravaParticipante() {
+        participanteRepository.saveAndFlush(new ParticipanteEntity("Ana Silva", "ana@utfpr.edu.br", "1234567890", "SI"));
+
+        assertThatThrownBy(() -> participanteRepository.saveAndFlush(
+                new ParticipanteEntity("Bruno Lima", "bruno@utfpr.edu.br", "12345678901", "SI")))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
     @Test
     void deveRecusarParticipacaoDuplicadaQuandoParEventoParticipanteRepete() {
         EventoEntity evento = eventoRepository.save(novoEvento("Semana Acadêmica", INICIO));

@@ -50,4 +50,24 @@ class RegistroAcademicoTest {
         assertEquals("", RegistroAcademico.normalizar(""));
         assertEquals("", RegistroAcademico.normalizar("   "));
     }
+
+    // ---------- Tamanho máximo (F5a: CA11) ----------
+
+    @Test
+    void deveTerTamanhoMaximoDeDezCaracteres() {
+        assertEquals(10, RegistroAcademico.TAMANHO_MAXIMO);
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"   ", "EXTERNO", "a1234567", "1234567890", "  1234567890  "})
+    void naoDeveExcederTamanhoQuandoAteDezCaracteresSemAsBordas(String ra) {
+        assertFalse(RegistroAcademico.excedeTamanho(ra));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"12345678901", " 12345678901 ", "1234 567890"})
+    void deveExcederTamanhoQuandoMaisDeDezCaracteresSemAsBordas(String ra) {
+        assertTrue(RegistroAcademico.excedeTamanho(ra));
+    }
 }

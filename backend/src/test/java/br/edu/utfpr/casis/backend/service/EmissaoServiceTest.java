@@ -437,6 +437,18 @@ class EmissaoServiceTest {
     }
 
     @Test
+    void deveRecusarUnitarioComRaDeMaisDeDezCaracteresAntesDeQualquerEfeito() { // F5a: CA11
+        EmissaoIndividualRequestDTO dto = new EmissaoIndividualRequestDTO(EVENTO, DATA, null, 2.0,
+                "Ana Silva", "ana@alunos.utfpr.edu.br", "12345678901", null);
+
+        DadosInvalidosException erro = assertThrows(DadosInvalidosException.class,
+                () -> emissaoService.processarEmissaoIndividual(dto));
+
+        assertEquals("O RA do participante deve ter no máximo 10 caracteres.", erro.getMessage());
+        semEfeitos();
+    }
+
+    @Test
     void deveRecusarUnitarioDeExternoComCursoAntesDeQualquerEfeito() { // F8: P1 da spec
         for (String curso : new String[]{"SI", "ADS"}) {
             EmissaoIndividualRequestDTO dto = new EmissaoIndividualRequestDTO(EVENTO, DATA, null, 2.0,
