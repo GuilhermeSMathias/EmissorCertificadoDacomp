@@ -1,7 +1,7 @@
 ---
 id: F5a
 titulo: Banco de dados e histórico das emissões
-status: aprovada        # rascunho | aprovada | em andamento | concluída
+status: em andamento        # rascunho | aprovada | em andamento | concluída
 branch: feature/F5-banco-dados
 criada: 2026-11-27
 ---
@@ -13,24 +13,24 @@ Hoje o único registro do que foi emitido é a planilha do Sheets (texto solto, 
 
 ## 2. Comportamento esperado
 1. A diretoria emite como hoje (lote por CSV ou unitário pelo formulário). Nada muda no frontend.
-2. Para cada certificado com status **ENVIADO**, além do Sheets, o backend grava no banco:
+2. Para cada certificado com status **SUCESSO** (certificado enviado), além do Sheets, o backend grava no banco:
    - o **evento** (reconhecido por nome + data de início; cria se não existir);
    - o **participante** (reconhecido pelo e-mail; cria se não existir, atualiza nome/RA/curso se existir);
    - a **participação** (o vínculo evento ↔ participante, com horas, curso, tipo e data/hora da emissão).
 3. EXISTENTE e ERRO **não** gravam nada no banco (igual ao Sheets).
-4. Se o banco falhar durante a emissão, o erro é logado e a emissão segue (igual ao Sheets): o participante recebe o certificado e o relatório mostra ENVIADO.
+4. Se o banco falhar durante a emissão, o erro é logado e a emissão segue (igual ao Sheets): o participante recebe o certificado e o relatório mostra SUCESSO.
 5. O backend **não sobe** sem banco: o Flyway cria/atualiza as tabelas na inicialização.
 
 ## 3. Critérios de aceitação
 - [ ] CA1: Dado um banco vazio, quando o backend sobe, então o Flyway aplica `V1__schema_inicial.sql` e cria `evento`, `participante` e `participacao`.
-- [ ] CA2: Dado um lote com 3 linhas ENVIADO, 1 EXISTENTE e 1 ERRO, quando é processado, então o banco fica com 1 evento, 3 participantes e 3 participações; EXISTENTE e ERRO não aparecem.
+- [ ] CA2: Dado um lote com 3 linhas SUCESSO, 1 EXISTENTE e 1 ERRO, quando é processado, então o banco fica com 1 evento, 3 participantes e 3 participações; EXISTENTE e ERRO não aparecem.
 - [ ] CA3: Dado um evento "Semana Acadêmica" com início 2026-10-05 já gravado, quando outro lote ou um unitário do mesmo nome (comparado após `trim`) e mesma data de início é emitido, então ele reaproveita o evento existente e atualiza `dataFim` e `cargaHoraria` para os da emissão mais recente.
 - [ ] CA4: Dado o mesmo nome com outra data de início, quando emitido, então um **novo** evento é criado.
 - [ ] CA5: Dado um participante já gravado com `Ana@UTFPR.edu.br`, quando um certificado é enviado para `ana@utfpr.edu.br`, então o participante é reaproveitado (e-mail comparado sem diferenciar maiúsculas, gravado em minúsculas e sem espaços) e nome, RA e curso são atualizados para os da emissão atual.
 - [ ] CA6: Dado um participante externo (`EXTERNO`), quando o certificado é enviado, então o participante é gravado com `ra = 'EXTERNO'` e `curso` nulo, e a participação com `curso` nulo.
 - [ ] CA7: Dado um lote com horas por linha (F2), quando emitido, então cada participação guarda as horas efetivas daquela linha (as da coluna `Horas` ou, sem ela, a carga do formulário).
-- [ ] CA8: Dado que o par (evento, participante) já tem participação, quando um novo ENVIADO ocorre para o mesmo par (reemissão após apagar o PDF no Drive), então a participação existente é atualizada (horas, curso, `emitidoEm`) e não é duplicada.
-- [ ] CA9: Dado que o banco lança exceção ao gravar, quando uma linha é enviada, então o erro é logado com o nome do participante, o resultado continua ENVIADO e as linhas seguintes do lote são processadas (Gmail, Drive e Sheets mockados no teste).
+- [ ] CA8: Dado que o par (evento, participante) já tem participação, quando um novo SUCESSO ocorre para o mesmo par (reemissão após apagar o PDF no Drive), então a participação existente é atualizada (horas, curso, `emitidoEm`) e não é duplicada.
+- [ ] CA9: Dado que o banco lança exceção ao gravar, quando uma linha é enviada, então o erro é logado com o nome do participante, o resultado continua SUCESSO e as linhas seguintes do lote são processadas (Gmail, Drive e Sheets mockados no teste).
 - [ ] CA10: Dado o CSV e o formulário atuais, quando emitidos, então o relatório, o Sheets e a anti-duplicação no Drive se comportam exatamente como antes (suíte atual verde).
 
 ## 4. Fora do escopo
@@ -65,20 +65,29 @@ Hoje o único registro do que foi emitido é a planilha do Sheets (texto solto, 
 
 ## 7. Riscos e regras críticas tocadas
 - **Efeitos reais:** nenhum fluxo novo de Gmail/Drive/Sheets; a anti-duplicação (nome do arquivo no Drive) e as pastas não mudam.
-- **Falha silenciosa nova:** como no Sheets, um ENVIADO pode ficar sem registro no banco. Fica logado como erro; vai para `armadilhas.md`.
+- **Falha silenciosa nova:** como no Sheets, um SUCESSO pode ficar sem registro no banco. Fica logado como erro; vai para `armadilhas.md`.
 - **Startup:** sem banco o backend não sobe, inclusive `contextLoads` (passa a precisar de Postgres além das `GOOGLE_*`). Testes de controller (`@WebMvcTest`) não são afetados.
 - **H2 x PostgreSQL:** a migração deve usar SQL comum aos dois (sem tipos exclusivos do Postgres).
 - **Neon free:** suspende quando ocioso; a primeira gravação após inatividade pode demorar alguns segundos (cabe no fluxo, que já é lento por causa do Gmail).
 - **Segredos:** URL e senha do banco nunca no repositório.
 
 ## 8. Perguntas em aberto
-Respondidas com o desenvolvedor em 2026-11-27: divisão F5a/F5b/F5c; Neon; Flyway + H2; Sheets continua, sem importar o histórico; banco falha → loga e segue; participante pelo e-mail; só ENVIADO; evento por nome + data de início; banco obrigatório na inicialização; Docker local.
+Respondidas com o desenvolvedor em 2026-11-27: divisão F5a/F5b/F5c; Neon; Flyway + H2; Sheets continua, sem importar o histórico; banco falha → loga e segue; participante pelo e-mail; só SUCESSO; evento por nome + data de início; banco obrigatório na inicialização; Docker local.
 Detalhes propostos nesta spec (confirmados na aprovação, 2026-11-27):
 - [x] P1: participante guarda os dados **da emissão mais recente** (nome, RA, curso) e a participação guarda o curso e as horas **daquela emissão**.
 - [x] P2: reemissão do mesmo par evento/participante **atualiza** a participação (CA8), em vez de criar outra.
 - [x] P3: nome do evento comparado **exatamente** após `trim` (diferencia maiúsculas, como a pasta do Drive).
 
 ## 9. Plano de implementação
-Preenchido por `/planejar`.
+Cada passo compila e deixa a suíte verde (`-Dtest=!BackendApplicationTests`). Escrito em 2026-11-27.
+
+- [ ] P1 ⚠️ — Dependências e configuração: starters Data JPA e Flyway do Boot 4 + `flyway-database-postgresql`, `postgresql` (runtime), `h2` e starter de teste do Data JPA (test); `spring.datasource.*`/`spring.jpa.*`/Hikari (máx. 5) em `application.properties`; `DB_URL`/`DB_USER`/`DB_PASSWORD` em `secrets.properties.example`; `docker-compose.yml` na raiz (`postgres:17`); `src/test/resources/application-test.properties` com H2 `MODE=PostgreSQL` · arquivos: `pom.xml`, `application.properties`, `secrets.properties.example`, `docker-compose.yml`, `application-test.properties` · teste: suíte atual verde (`@WebMvcTest` e testes puros não carregam datasource) · commit: `chore(banco): dependências JPA, Flyway e PostgreSQL` · executa: Claude principal (pede confirmação antes de mexer no `pom.xml`)
+- [ ] P2 — Schema e entidades: `db/migration/V1__schema_inicial.sql` (SQL comum a H2 e PostgreSQL), `EventoEntity`, `ParticipanteEntity`, `ParticipacaoEntity` em `entity/`, e os três repositórios com as buscas `findByNomeAndDataInicio`, `findByEmail`, `findByEventoAndParticipante` em `repository/` · teste: `RepositoriosTest` (`@DataJpaTest`, Flyway sobre H2, `ddl-auto=validate`): CA1, unicidades `(nome, data_inicio)`, `email`, `(evento_id, participante_id)` · commit: `feat(banco): schema inicial e entidades do histórico` · executa: `dev-backend`
+- [ ] P3 — `HistoricoEmissaoService.registrarEnvio(nome, email, ra, curso, nomeEvento, dataInicio, dataFim, cargaEvento, horas, tipo)`: upsert de evento (nome com `trim`, exato), participante (e-mail `trim` + minúsculas; atualiza nome/RA/curso) e participação (atualiza horas/curso/`emitidoEm` se o par existir), numa transação via `TransactionTemplate` · teste: `HistoricoEmissaoServiceTest` (`@DataJpaTest` + `@Import`): CA3, CA4, CA5, CA6, CA8, P1 · commit: `feat(historico): grava evento, participante e participação` · executa: `dev-backend`
+- [ ] P4 — Falha do banco não interrompe: `registrarEnvio` captura qualquer exceção (inclusive de commit), loga erro com o nome do participante e não relança · teste: `HistoricoEmissaoServiceFalhaTest` (Mockito, repositório lançando exceção): não propaga · commit: `feat(historico): falha do banco é logada sem interromper a emissão` · executa: `dev-backend`
+- [ ] P5 ⚠️ — Lote: `EmissaoService` recebe `HistoricoEmissaoService` e chama `registrarEnvio` logo após `sheetsService.registrarEmissao`, com as horas e o curso da linha, a carga do formulário como carga do evento e `OUVINTE` · teste: `EmissaoServiceTest` (construtor atualizado, mock do histórico): CA2 (SUCESSO grava, EXISTENTE/ERRO não), CA7 (horas da linha), CA9 (histórico lançando não muda o relatório nem as linhas seguintes), CA10 (testes existentes intactos) · commit: `feat(emissao): registra o histórico no banco no lote` · executa: `dev-backend`
+- [ ] P6 ⚠️ — Unitário: mesma chamada em `processarEmissaoIndividual` (curso resolvido, nulo para externo; `OUVINTE`) · teste: `EmissaoServiceTest`: SUCESSO grava, EXISTENTE não, externo com curso nulo (CA6) · commit: `feat(emissao): registra o histórico no banco no unitário` · executa: `dev-backend`
+- [ ] P7 — Memória: `armadilhas.md` (nova falha silenciosa do banco, `contextLoads` precisa de Postgres, deploy: Neon e `DB_*` no Render antes do backend, `ddl-auto=validate` + toda mudança de schema via nova migração `V2__...`), `decisoes.md` (D-08: divisão da F5, Neon, Flyway + H2, banco obrigatório) · teste: — · commit: `docs(memoria): armadilhas e decisão da F5a` · executa: Claude principal
+- [ ] P8 — Verificação manual (desenvolvedor, sem commit): `docker compose up -d`, `DB_*` no `secrets.properties` com **credenciais Google de teste**, backend sobe e o Flyway cria as tabelas; `contextLoads` verde; um unitário e um lote pequeno em localhost gravam no banco (conferir com `psql`/DBeaver).
 
 ## 10. Registro de execução

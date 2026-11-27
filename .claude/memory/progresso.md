@@ -9,7 +9,7 @@ Atualize esta tabela sempre que uma spec mudar de status.
 | F2 | Planilha com horas por participante (lote com cargas horárias diferentes) | F1 | concluída | [F2-horas-por-participante.md](../specs/F2-horas-por-participante.md) |
 | F3 | Eventos longos: data de início e fim | — | concluída | [F3-eventos-longos.md](../specs/F3-eventos-longos.md) |
 | F4 | Gestão configurável (nome, sigla, cidade, fundo, cursos) e curso por participante na planilha | F2 | concluída | [F4-gestao-configuravel-e-curso.md](../specs/F4-gestao-configuravel-e-curso.md) |
-| F5a | Banco de dados (PostgreSQL no Neon, JPA, Flyway) e histórico: toda emissão ENVIADO grava evento, participante e participação; sem mudança na tela | F1 | aprovada | [F5a-historico-no-banco.md](../specs/F5a-historico-no-banco.md) |
+| F5a | Banco de dados (PostgreSQL no Neon, JPA, Flyway) e histórico: toda emissão SUCESSO grava evento, participante e participação; sem mudança na tela | F1 | em andamento | [F5a-historico-no-banco.md](../specs/F5a-historico-no-banco.md) |
 | F5b | Cadastro de eventos pela tela (criar, listar, editar), endpoints protegidos por `X-API-KEY` | F5a | backlog | — |
 | F5c | Emissão a partir do banco: escolher evento cadastrado e emitir para os participantes dele; ativar `FonteDadosBancoStrategy` | F5b | backlog | — |
 | F6 | Check-in via QR Code com painel de aprovação e emissão em massa | F5a, F5b | backlog | — |
