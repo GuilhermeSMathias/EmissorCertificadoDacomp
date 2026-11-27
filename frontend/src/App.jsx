@@ -7,7 +7,7 @@ import PreVisualizacaoLote from './components/PreVisualizacaoLote';
 import AjudaEmissao from './components/AjudaEmissao';
 import './App.css';
 import { CURSO_PADRAO } from './cursos';
-import { RA_EXTERNO, ehExterno } from './registroAcademico';
+import { RA_EXTERNO, RA_MAX, ehExterno } from './registroAcademico';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL;
 
@@ -135,6 +135,14 @@ const validarFormulario = ({ formData, arquivoCsv, apiKey, emissaoTipo }) => {
     return {
       titulo: 'RA obrigatório',
       detalhe: 'Informe o Registro Acadêmico do participante. Se ele não tiver RA (palestrante, aluno de outra instituição), marque "Participante externo".'
+    };
+  }
+
+  // Limite do RA (F5a): conta sem os espaços das bordas, como o backend
+  if (!formData.participanteExterno && formData.raParticipante.trim().length > RA_MAX) {
+    return {
+      titulo: 'RA muito longo',
+      detalhe: `O RA deve ter no máximo ${RA_MAX} caracteres.`
     };
   }
 

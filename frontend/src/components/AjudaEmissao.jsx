@@ -45,7 +45,7 @@ export default function AjudaEmissao({ emissaoTipo }) {
               <ol>
                 <li>Nome completo (obrigatória)</li>
                 <li>E-mail (obrigatória)</li>
-                <li>RA (obrigatória; célula vazia é erro, use <code>EXTERNO</code> para quem não tem RA)</li>
+                <li>RA (obrigatória, no máximo 10 caracteres; célula vazia é erro, use <code>EXTERNO</code> para quem não tem RA)</li>
                 <li>Horas (opcional; o cabeçalho deve ser exatamente <code>Horas</code>)</li>
                 <li>Curso (opcional; o cabeçalho deve ser <code>Curso</code>)</li>
               </ol>
@@ -55,7 +55,7 @@ export default function AjudaEmissao({ emissaoTipo }) {
             <li><strong>Horas por participante:</strong> use <code>2</code>, <code>1.5</code>, <code>1,5</code> ou <code>01:30</code> (segundos são ignorados). Célula vazia ou planilha sem a coluna usa a carga horária do formulário. Valor inválido, abaixo de 1 minuto ou acima de 1000 horas é erro e a linha não é emitida.
               Se o CSV for separado por vírgula, um valor como <code>1,5</code> precisa estar entre aspas (o Google Sheets já exporta assim) ou use <code>1.5</code>.</li>
             <li><strong>Revise:</strong> duplicados, campos vazios, e-mails inválidos e espaços extras. Linhas totalmente em branco são ignoradas automaticamente; a pré-visualização aponta o resto.</li>
-            <li><strong>Pré-visualização:</strong> o botão do lote só valida a planilha. Linhas com <strong>erro</strong> (nome vazio, e-mail inválido ou repetido, RA vazio, horas ou curso inválidos, externo com curso) não serão emitidas; linhas com <strong>aviso</strong> (participante externo, nomes iguais) serão. Nada é enviado até você confirmar.</li>
+            <li><strong>Pré-visualização:</strong> o botão do lote só valida a planilha. Linhas com <strong>erro</strong> (nome vazio, e-mail inválido ou repetido, RA vazio ou com mais de 10 caracteres, horas ou curso inválidos, externo com curso) não serão emitidas; linhas com <strong>aviso</strong> (participante externo, nomes iguais) serão. Nada é enviado até você confirmar.</li>
             <li><strong>Resultado:</strong> o lote pode terminar com sucessos, já emitidos e falhas. Confira a tabela antes de reenviar.</li>
           </ul>
         </section>
@@ -66,7 +66,7 @@ export default function AjudaEmissao({ emissaoTipo }) {
           <h4>Antes de emitir para uma pessoa</h4>
           <ul>
             <li><strong>Nome:</strong> escreva o nome completo exatamente como deve aparecer no certificado.</li>
-            <li><strong>E-mail e RA:</strong> confira antes de enviar; o RA é obrigatório. Para quem não tem RA (palestrante, aluno de outra instituição), marque <strong>Participante externo</strong>: o certificado sai sem RA e sem curso.</li>
+            <li><strong>E-mail e RA:</strong> confira antes de enviar; o RA é obrigatório e tem no máximo 10 caracteres. Para quem não tem RA (palestrante, aluno de outra instituição), marque <strong>Participante externo</strong>: o certificado sai sem RA e sem curso.</li>
             <li><strong>Curso:</strong> escolha o curso do participante; ele aparece no certificado e no registro de backup.</li>
             <li><strong>Reenvio:</strong> se já existir certificado no Drive, o relatório pode indicar que ele já foi emitido.</li>
           </ul>
