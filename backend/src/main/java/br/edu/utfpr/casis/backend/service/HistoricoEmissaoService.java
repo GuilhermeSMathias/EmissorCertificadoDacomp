@@ -27,8 +27,11 @@ import java.util.Locale;
  * e da participação (par evento/participante), tudo numa única transação.
  * <p>
  * A transação é aberta com um {@link TransactionTemplate} (e não com {@code @Transactional}) para
- * que o commit aconteça dentro do próprio {@link #registrarEnvio}: assim, uma falha de commit
- * também sai deste método e pode ser tratada por quem chama. Por isso {@link #registrarEnvio} deve
+ * que o commit aconteça dentro do próprio {@link #registrarEnvio}: assim, também uma falha de commit
+ * é capturada ali.
+ * <p>
+ * Como no Sheets, uma falha do banco não interrompe a emissão: é logada como erro (o certificado
+ * já foi enviado) e o método segue sem lançar. O SUCESSO fica sem registro no banco. Por isso {@link #registrarEnvio} deve
  * ser chamado <strong>fora</strong> de qualquer transação: como o template usa
  * {@code PROPAGATION_REQUIRED}, dentro de outra transação ele apenas participaria dela, o commit
  * aconteceria fora deste método e uma falha marcaria a transação externa como rollback-only.
@@ -54,13 +57,15 @@ public class HistoricoEmissaoService {
      * curso desta emissão e a data e hora do envio. Para externo ({@code EXTERNO}), o curso é
      * gravado nulo no participante e na participação, mesmo que chegue preenchido.
      * <p>
-     * Deve ser chamado fora de transação (veja a descrição da classe). Este método não captura
- * exceções: qualquer falha do banco (inclusive no commit) é relançada.
- * <p>
- * Pré-condições (garantidas pelo {@code ValidadorParticipantes}): {@code nome}, {@code email},
- * {@code nomeEvento}, {@code dataInicio}, {@code cargaEvento}, {@code horas} e {@code tipo} não
- * são nulos. O RA é normalizado aqui (sem espaços nas bordas; qualquer grafia de externo vira
- * {@code EXTERNO}).
+     * Deve ser chamado fora de transação (veja a descrição da classe). Nunca lança: qualquer
+     * falha (do banco, inclusive no commit, ou de pré-condição) é logada como erro com o nome do
+     * participante e do evento, e a emissão segue.
+     * <p>
+     * Pré-condições: {@code nome}, {@code email}, {@code ra}, {@code nomeEvento},
+     * {@code dataInicio}, {@code cargaEvento} e {@code horas} não são nulos (garantidos pelo
+     * {@code ValidadorParticipantes}); {@code tipo} não é nulo (fornecido pelo
+     * {@code EmissaoService}). Se faltar algum, a gravação falha e é apenas logada. O RA é
+     * normalizado aqui (sem espaços nas bordas; qualquer grafia de externo vira {@code EXTERNO}).
      *
      * @param nome        nome do participante.
      * @param email       e-mail do participante; reconhece o participante sem diferenciar maiúsculas.
@@ -76,16 +81,22 @@ public class HistoricoEmissaoService {
     public void registrarEnvio(String nome, String email, String ra, String curso,
                                String nomeEvento, LocalDate dataInicio, LocalDate dataFim,
                                Double cargaEvento, Double horas, TipoParticipacao tipo) {
-        String raGravado = RegistroAcademico.normalizar(ra);
-        String cursoGravado = RegistroAcademico.ehExterno(raGravado) ? null : curso;
+        try {
+            String raGravado = RegistroAcademico.normalizar(ra);
+            String cursoGravado = RegistroAcademico.ehExterno(raGravado) ? null : curso;
 
-        transactionTemplate.executeWithoutResult(status -> {
-            EventoEntity evento = gravarEvento(nomeEvento.trim(), dataInicio, dataFim, paraNumeric(cargaEvento));
-            ParticipanteEntity participante = gravarParticipante(nome.trim(), normalizarEmail(email), raGravado, cursoGravado);
-            gravarParticipacao(evento, participante, tipo, paraNumeric(horas), cursoGravado);
-        });
+            transactionTemplate.executeWithoutResult(status -> {
+                EventoEntity evento = gravarEvento(nomeEvento.trim(), dataInicio, dataFim, paraNumeric(cargaEvento));
+                ParticipanteEntity participante =
+                        gravarParticipante(nome.trim(), normalizarEmail(email), raGravado, cursoGravado);
+                gravarParticipacao(evento, participante, tipo, paraNumeric(horas), cursoGravado);
+            });
 
-        log.info("Histórico gravado no banco: {} no evento '{}'.", nome.trim(), nomeEvento.trim());
+            log.info("Histórico gravado no banco: {} no evento '{}'.", nome.trim(), nomeEvento.trim());
+        } catch (Exception e) {
+            log.error("Falha ao gravar o histórico no banco para {} no evento '{}': {}. O certificado já foi enviado.",
+                    nome, nomeEvento, e.getMessage(), e);
+        }
     }
 
     private EventoEntity gravarEvento(String nomeEvento, LocalDate dataInicio, LocalDate dataFim,
