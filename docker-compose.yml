@@ -1,0 +1,17 @@
+# PostgreSQL local para desenvolvimento (F5a). Uso: docker compose up -d
+# Credenciais apenas locais; em produção o banco é o Neon (variáveis DB_* no Render).
+services:
+  postgres:
+    image: postgres:17
+    container_name: casis-postgres
+    environment:
+      POSTGRES_DB: casis
+      POSTGRES_USER: casis
+      POSTGRES_PASSWORD: casis_dev
+    ports:
+      - "5432:5432"
+    volumes:
+      - casis-pgdata:/var/lib/postgresql/data
+
+volumes:
+  casis-pgdata:
