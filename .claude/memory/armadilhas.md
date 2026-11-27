@@ -4,7 +4,7 @@
 
 ## Críticas (quebram produção ou geram efeito real)
 - **Efeitos reais:** cada emissão manda e-mail (Gmail API), cria pastas e arquivos no Drive e adiciona linhas no Sheets. Não há ambiente "sandbox" no código. A separação depende só das credenciais em `secrets.properties`.
-- **Anti-duplicação depende do nome do arquivo:** `"Certificado_" + nome.trim().replaceAll("\\s+", "_") + ".pdf"`, montado em **dois lugares** de `EmissaoService` (lote e unitário). Mudar esse formato faz o sistema reemitir certificados já enviados.
+- **Anti-duplicação depende do nome do arquivo:** `"Certificado_" + nome.trim().replaceAll("\\s+", "_") + ".pdf"`, centralizado em `NomeArquivoCertificado.gerar` e usado no lote e no unitário do `EmissaoService` e no aviso de homônimo do `ValidadorParticipantes`. Mudar esse formato faz o sistema reemitir certificados já enviados.
 - **O anexo do e-mail usa outra fórmula** (`EmailService`: sem `trim()`). Hoje não afeta a anti-duplicação, mas não confie que as duas sejam iguais.
 - **Pastas do Drive:** `Raiz/AAAA-S/NomeEvento`, buscadas por nome exato. Semestre 1 = meses 1 a 6. Renomear a pasta no Drive ou mudar a regra cria pastas duplicadas.
 - **Evento longo (F3):** a pasta segue a **data de início** (`dataRealizacao`), nunca a `dataFim`. Um evento de 28/06 a 03/07 fica em `AAAA-1`. Testes em `EmissaoServiceTest` protegem a regra.
