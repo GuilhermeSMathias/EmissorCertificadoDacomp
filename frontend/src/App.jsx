@@ -138,8 +138,9 @@ const validarFormulario = ({ formData, arquivoCsv, apiKey, emissaoTipo }) => {
     };
   }
 
-  // Limite do RA (F5a): conta sem os espaços das bordas, como o backend
-  if (!formData.participanteExterno && formData.raParticipante.trim().length > RA_MAX) {
+  // Limite do RA (F5a): conta sem os espaços das bordas, como o backend.
+  // A ordem com a checagem de EXTERNO digitado não importa: EXTERNO tem 7 caracteres.
+  if (!formData.participanteExterno && String(formData.raParticipante ?? '').trim().length > RA_MAX) {
     return {
       titulo: 'RA muito longo',
       detalhe: `O RA deve ter no máximo ${RA_MAX} caracteres.`
