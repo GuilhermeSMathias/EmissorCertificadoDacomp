@@ -9,6 +9,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionStatus;
@@ -22,6 +24,7 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.Optional;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
@@ -36,7 +39,7 @@ import static org.mockito.Mockito.when;
  * para que o caminho real do template (executar o callback, depois commit ou rollback) seja exercido
  * dentro de {@code registrarEnvio}, sem Spring e sem banco.
  */
-@ExtendWith(MockitoExtension.class)
+@ExtendWith({MockitoExtension.class, OutputCaptureExtension.class})
 class HistoricoEmissaoServiceFalhaTest {
 
     private static final LocalDate INICIO = LocalDate.of(2026, 10, 5);
@@ -69,9 +72,9 @@ class HistoricoEmissaoServiceFalhaTest {
                 "Semana Acadêmica", INICIO, null, 4.0, 4.0, TipoParticipacao.OUVINTE);
     }
 
-    // CA9: o repositório lança (banco fora do ar) e a falha não sai do método
+    // CA9: o repositório lança (banco fora do ar), a falha não sai do método e o log cita participante e evento
     @Test
-    void naoDeveLancarQuandoRepositorioFalha() {
+    void naoDeveLancarQuandoRepositorioFalha(CapturedOutput saida) {
         when(eventoRepository.findByNomeAndDataInicio("Semana Acadêmica", INICIO))
                 .thenThrow(new DataAccessResourceFailureException("banco fora do ar"));
 
@@ -81,6 +84,9 @@ class HistoricoEmissaoServiceFalhaTest {
         verify(transactionManager, never()).commit(any());
         verify(participanteRepository, never()).save(any());
         verify(participacaoRepository, never()).save(any());
+        assertThat(saida.getOut())
+                .contains("Falha ao gravar o histórico no banco para Ana Silva no evento 'Semana Acadêmica'")
+                .contains("banco fora do ar");
     }
 
     // CA9: a gravação passa, mas o commit falha (ex.: conexão caiu no commit) e a falha não sai do método

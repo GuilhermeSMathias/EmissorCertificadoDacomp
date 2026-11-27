@@ -28,13 +28,13 @@ import java.util.Locale;
  * <p>
  * A transação é aberta com um {@link TransactionTemplate} (e não com {@code @Transactional}) para
  * que o commit aconteça dentro do próprio {@link #registrarEnvio}: assim, também uma falha de commit
- * é capturada ali.
+ * é capturada ali. Por isso {@link #registrarEnvio} deve ser chamado <strong>fora</strong> de
+ * qualquer transação: como o template usa {@code PROPAGATION_REQUIRED}, dentro de outra transação
+ * ele apenas participaria dela, o commit aconteceria fora deste método e uma falha marcaria a
+ * transação externa como rollback-only.
  * <p>
  * Como no Sheets, uma falha do banco não interrompe a emissão: é logada como erro (o certificado
- * já foi enviado) e o método segue sem lançar. O SUCESSO fica sem registro no banco. Por isso {@link #registrarEnvio} deve
- * ser chamado <strong>fora</strong> de qualquer transação: como o template usa
- * {@code PROPAGATION_REQUIRED}, dentro de outra transação ele apenas participaria dela, o commit
- * aconteceria fora deste método e uma falha marcaria a transação externa como rollback-only.
+ * já foi enviado) e o método segue sem lançar. O SUCESSO fica sem registro no banco.
  */
 @Slf4j
 @Service

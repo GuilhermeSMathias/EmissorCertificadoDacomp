@@ -35,6 +35,7 @@ public class EmissaoService {
     private final GoogleDriveService driveService;
     private final GoogleSheetsService sheetsService;
     private final InterpretadorCurso interpretadorCurso;
+    private final HistoricoEmissaoService historicoService;
 
     /**
      * Valida o lote e devolve a pré-visualização, sem nenhum efeito colateral:
@@ -152,6 +153,12 @@ public class EmissaoService {
                 // Registra na planilha de controle, com o nome curto do curso (F4)
                 sheetsService.registrarEmissao(aluno.getNome(), aluno.getRa(), nomeCurtoDoCurso(linha.curso()),
                         requestDTO.dataRealizacao(), requestDTO.nomeEvento(), linha.horas(), requestDTO.dataFim());
+
+                // Registra no banco (F5a): carga do evento = a do formulário; horas e curso da linha (nulo para externo).
+                // Nunca lança: falha do banco é logada e a emissão segue, como no Sheets.
+                historicoService.registrarEnvio(aluno.getNome(), aluno.getEmail(), aluno.getRa(), linha.curso(),
+                        requestDTO.nomeEvento(), requestDTO.dataRealizacao(), requestDTO.dataFim(),
+                        requestDTO.cargaHoraria(), linha.horas(), TipoParticipacao.OUVINTE);
 
                 relatorio.add(new ResultadoEmissaoDTO(aluno.getNome(), aluno.getEmail(), StatusEmissao.SUCESSO, null));
 
