@@ -32,24 +32,26 @@ Hoje o único registro do que foi emitido é a planilha do Sheets (texto solto, 
 - [ ] CA8: Dado que o par (evento, participante) já tem participação, quando um novo SUCESSO ocorre para o mesmo par (reemissão após apagar o PDF no Drive), então a participação existente é atualizada (horas, curso, `emitidoEm`) e não é duplicada.
 - [ ] CA9: Dado que o banco lança exceção ao gravar, quando uma linha é enviada, então o erro é logado com o nome do participante, o resultado continua SUCESSO e as linhas seguintes do lote são processadas (Gmail, Drive e Sheets mockados no teste).
 - [ ] CA10: Dado o CSV e o formulário atuais, quando emitidos, então o relatório, o Sheets e a anti-duplicação no Drive se comportam exatamente como antes (suíte atual verde).
+- [ ] CA11 (RA até 10 caracteres, acrescentado em 2026-11-27): o tamanho conta depois do `trim`. Dado um lote com uma linha cujo RA tem 11 ou mais caracteres, quando pré-visualizado ou emitido, então a linha é ERRO com a mensagem "RA com mais de 10 caracteres" e não é emitida; dado um unitário com RA assim, então a resposta é 400; dado o formulário unitário, então o campo RA aceita no máximo 10 caracteres (`maxLength`) e o `validarFormulario` repete a regra. RA com 10 caracteres, `a1234567` e `EXTERNO` continuam válidos.
 
 ## 4. Fora do escopo
 - Cadastro de eventos/participantes pela tela e endpoints CRUD (F5b).
 - Emitir a partir do banco e ativar `FonteDadosBancoStrategy` (F5c).
 - Importar o histórico antigo do Sheets. Usar o banco na anti-duplicação (continua sendo o Drive).
-- Gravar EXISTENTE/ERRO (auditoria de tentativas). Qualquer mudança no frontend ou no Sheets.
+- Gravar EXISTENTE/ERRO (auditoria de tentativas). Qualquer mudança no Sheets. No frontend, só o limite do RA (CA11).
 - Status PENDENTE/APROVADA de participação (vem com a F6).
 
 ## 5. Contrato
 - **Endpoints:** nenhum novo ou alterado.
 - **Schema (`V1__schema_inicial.sql`, PostgreSQL):**
   - `evento(id BIGSERIAL PK, nome VARCHAR(255) NOT NULL, data_inicio DATE NOT NULL, data_fim DATE NULL, carga_horaria NUMERIC(7,2) NOT NULL, criado_em TIMESTAMPTZ NOT NULL, UNIQUE(nome, data_inicio))`
-  - `participante(id BIGSERIAL PK, nome VARCHAR(255) NOT NULL, email VARCHAR(320) NOT NULL UNIQUE, ra VARCHAR(30) NOT NULL, curso VARCHAR(20) NULL, criado_em TIMESTAMPTZ NOT NULL, atualizado_em TIMESTAMPTZ NOT NULL)`; `curso` = código (`SI`, `CDIA`), nulo para externo.
+  - `participante(id BIGSERIAL PK, nome VARCHAR(255) NOT NULL, email VARCHAR(320) NOT NULL UNIQUE, ra VARCHAR(10) NOT NULL, curso VARCHAR(20) NULL, criado_em TIMESTAMPTZ NOT NULL, atualizado_em TIMESTAMPTZ NOT NULL)`; `curso` = código (`SI`, `CDIA`), nulo para externo.
   - `participacao(id BIGSERIAL PK, evento_id BIGINT NOT NULL FK, participante_id BIGINT NOT NULL FK, tipo VARCHAR(20) NOT NULL, horas NUMERIC(7,2) NOT NULL, curso VARCHAR(20) NULL, emitido_em TIMESTAMPTZ NOT NULL, UNIQUE(evento_id, participante_id))`; `tipo` = `TipoParticipacao` (hoje sempre `OUVINTE`).
 - **Configuração:** `spring.datasource.url=${DB_URL}`, `username=${DB_USER}`, `password=${DB_PASSWORD}`, `spring.jpa.hibernate.ddl-auto=validate`, `spring.jpa.open-in-view=false`, pool Hikari pequeno (máx. 5, por causa do Neon free). Em dev, os `DB_*` ficam no `secrets.properties` e apontam para o Docker local; no Render, ficam no painel (Neon exige `?sslmode=require`).
 - **Dependências (`pom.xml`):** starter de Data JPA, starter de Flyway do Boot 4 + `flyway-database-postgresql`, driver `postgresql` (runtime), `h2` (test).
 - **Dev local:** `docker-compose.yml` na raiz com `postgres:17` (usuário/senha locais de desenvolvimento, sem segredo real).
-- **Compatibilidade:** frontend, CSV, Sheets e respostas HTTP inalterados. Deploy exige o banco Neon e as variáveis `DB_*` no Render **antes** de subir o backend novo.
+- **RA (CA11):** limite de 10 caracteres em `ValidadorParticipantes` (lote: ERRO "RA com mais de 10 caracteres", depois de "RA não informado"; unitário: `DadosInvalidosException` → 400 "O RA do participante deve ter no máximo 10 caracteres.") e no frontend (`maxLength={10}` + `validarFormulario`, constante em `registroAcademico.js`). Mude os dois juntos.
+- **Compatibilidade:** contrato HTTP e formato do CSV inalterados; a única regra nova é o limite do RA (CSV com RA de mais de 10 caracteres passa a ter a linha recusada). Sheets inalterado. Deploy exige o banco Neon e as variáveis `DB_*` no Render **antes** de subir o backend novo.
 
 ## 6. Impacto no código
 | Arquivo | Mudança |
@@ -61,6 +63,8 @@ Hoje o único registro do que foi emitido é a planilha do Sheets (texto solto, 
 | `backend/.../repository/` (novo) | `EventoRepository`, `ParticipanteRepository`, `ParticipacaoRepository` |
 | `backend/.../service/HistoricoEmissaoService.java` (novo) | `registrarEnvio(...)`: upsert de evento, participante e participação numa transação; engole e loga exceção |
 | `service/EmissaoService.java` | chama `registrarEnvio` ao lado de `sheetsService.registrarEmissao` (lote e unitário) |
+| `service/RegistroAcademico.java`, `service/ValidadorParticipantes.java` | limite de 10 caracteres do RA (CA11) |
+| `frontend/src/registroAcademico.js`, `App.jsx`, `components/CertificadoForm.jsx` | `RA_MAX` = 10, `maxLength` e validação (CA11) |
 | testes | `@DataJpaTest` com H2 (modo PostgreSQL) + Flyway; `HistoricoEmissaoService` e `EmissaoServiceTest` com mocks |
 
 ## 7. Riscos e regras críticas tocadas
@@ -83,6 +87,8 @@ Cada passo compila e deixa a suíte verde (`-Dtest=!BackendApplicationTests`). E
 
 - [x] P1 ⚠️ — Dependências e configuração: starters Data JPA e Flyway do Boot 4 + `flyway-database-postgresql`, `postgresql` (runtime), `h2` e starter de teste do Data JPA (test); `spring.datasource.*`/`spring.jpa.*`/Hikari (máx. 5) em `application.properties`; `DB_URL`/`DB_USER`/`DB_PASSWORD` em `secrets.properties.example`; `docker-compose.yml` na raiz (`postgres:17`); `src/test/resources/application-test.properties` com H2 `MODE=PostgreSQL` · arquivos: `pom.xml`, `application.properties`, `secrets.properties.example`, `docker-compose.yml`, `application-test.properties` · teste: suíte atual verde (`@WebMvcTest` e testes puros não carregam datasource) · commit: `chore(banco): dependências JPA, Flyway e PostgreSQL` · executa: Claude principal (pede confirmação antes de mexer no `pom.xml`)
 - [x] P2 — Schema e entidades: `db/migration/V1__schema_inicial.sql` (SQL comum a H2 e PostgreSQL), `EventoEntity`, `ParticipanteEntity`, `ParticipacaoEntity` em `entity/`, e os três repositórios com as buscas `findByNomeAndDataInicio`, `findByEmail`, `findByEventoAndParticipante` em `repository/` · teste: `RepositoriosTest` (`@DataJpaTest`, Flyway sobre H2, `ddl-auto=validate`): CA1, unicidades `(nome, data_inicio)`, `email`, `(evento_id, participante_id)` · commit: `feat(banco): schema inicial e entidades do histórico` · executa: `dev-backend`
+- [ ] P2.1 — RA até 10 caracteres no backend (CA11): `RegistroAcademico.TAMANHO_MAXIMO = 10`; `ValidadorParticipantes` no lote (ERRO "RA com mais de 10 caracteres", contado após `trim`) e no unitário (`DadosInvalidosException`); V1 com `ra VARCHAR(10)` e `ParticipanteEntity` com `length = 10` (ainda não há banco em produção, então a V1 pode mudar) · teste: `ValidadorParticipantesTest` (10 ok, 11 erro, espaços nas bordas não contam, `EXTERNO` ok), `CertificadoControllerTest` (400 no unitário), `RepositoriosTest` verde · commit: `feat(validacao): RA com no máximo 10 caracteres` · executa: `dev-backend`
+- [ ] P2.2 — RA até 10 caracteres no frontend (CA11): `RA_MAX` em `registroAcademico.js`, `maxLength` no campo RA de `CertificadoForm.jsx`, mensagem `{ titulo, detalhe }` em `validarFormulario` (`App.jsx`) · teste: `npm run lint` e `npm run build`; verificação manual · commit: `feat(frontend): RA com no máximo 10 caracteres` · executa: `dev-frontend`
 - [ ] P3 — `HistoricoEmissaoService.registrarEnvio(nome, email, ra, curso, nomeEvento, dataInicio, dataFim, cargaEvento, horas, tipo)`: upsert de evento (nome com `trim`, exato), participante (e-mail `trim` + minúsculas; atualiza nome/RA/curso) e participação (atualiza horas/curso/`emitidoEm` se o par existir), numa transação via `TransactionTemplate` · teste: `HistoricoEmissaoServiceTest` (`@DataJpaTest` + `@Import`): CA3, CA4, CA5, CA6, CA8, P1 · commit: `feat(historico): grava evento, participante e participação` · executa: `dev-backend`
 - [ ] P4 — Falha do banco não interrompe: `registrarEnvio` captura qualquer exceção (inclusive de commit), loga erro com o nome do participante e não relança · teste: `HistoricoEmissaoServiceFalhaTest` (Mockito, repositório lançando exceção): não propaga · commit: `feat(historico): falha do banco é logada sem interromper a emissão` · executa: `dev-backend`
 - [ ] P5 ⚠️ — Lote: `EmissaoService` recebe `HistoricoEmissaoService` e chama `registrarEnvio` logo após `sheetsService.registrarEmissao`, com as horas e o curso da linha, a carga do formulário como carga do evento e `OUVINTE` · teste: `EmissaoServiceTest` (construtor atualizado, mock do histórico): CA2 (SUCESSO grava, EXISTENTE/ERRO não), CA7 (horas da linha), CA9 (histórico lançando não muda o relatório nem as linhas seguintes), CA10 (testes existentes intactos) · commit: `feat(emissao): registra o histórico no banco no lote` · executa: `dev-backend`
