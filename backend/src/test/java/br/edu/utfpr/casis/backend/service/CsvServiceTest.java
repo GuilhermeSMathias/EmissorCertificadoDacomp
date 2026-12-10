@@ -4,6 +4,7 @@ import br.edu.utfpr.casis.backend.model.AlunoCertificado;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
 
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
@@ -289,6 +290,68 @@ class CsvServiceTest {
                 () -> csvService.lerLinhas(criarArquivoCsv(csv)));
 
         assertEquals("Cabeçalho inválido. Não foi possível identificar as colunas 'Nome', 'E-mail' e 'RA'.", erro.getMessage());
+    }
+
+    @Test
+    void deveLerAcentosQuandoCsvSalvoEmWindows1252() {
+        String csv = """
+                Nome;RA;E-mail
+                João Feijó;12345;joao@alunos.utfpr.edu.br
+                """;
+        MockMultipartFile arquivo = new MockMultipartFile(
+                "arquivoCsv",
+                "participantes.csv",
+                "text/csv",
+                csv.getBytes(Charset.forName("windows-1252"))
+        );
+
+        List<LinhaCsv> linhas = csvService.lerLinhas(arquivo);
+
+        assertEquals(1, linhas.size());
+        assertEquals("João Feijó", linhas.getFirst().nome());
+        assertEquals("12345", linhas.getFirst().ra());
+    }
+
+    @Test
+    void deveMapearNomeQuandoCsvEmUtf8ComBom() {
+        byte[] semBom = """
+                Nome;RA;E-mail
+                João Feijó;12345;joao@alunos.utfpr.edu.br
+                """.getBytes(StandardCharsets.UTF_8);
+        byte[] comBom = new byte[semBom.length + 3];
+        comBom[0] = (byte) 0xEF;
+        comBom[1] = (byte) 0xBB;
+        comBom[2] = (byte) 0xBF;
+        System.arraycopy(semBom, 0, comBom, 3, semBom.length);
+        MockMultipartFile arquivo = new MockMultipartFile("arquivoCsv", "participantes.csv", "text/csv", comBom);
+
+        List<LinhaCsv> linhas = csvService.lerLinhas(arquivo);
+
+        assertEquals(1, linhas.size());
+        assertEquals("João Feijó", linhas.getFirst().nome());
+        assertEquals("12345", linhas.getFirst().ra());
+        assertEquals("joao@alunos.utfpr.edu.br", linhas.getFirst().email());
+    }
+
+    @Test
+    void deveMapearCabecalhoAcentuadoQuandoCsvEmWindows1252SeparadoPorVirgula() {
+        String csv = """
+                Nome,RA,Endereço de e-mail
+                João Feijó,12345,joao@alunos.utfpr.edu.br
+                """;
+        MockMultipartFile arquivo = new MockMultipartFile(
+                "arquivoCsv",
+                "participantes.csv",
+                "text/csv",
+                csv.getBytes(Charset.forName("windows-1252"))
+        );
+
+        List<LinhaCsv> linhas = csvService.lerLinhas(arquivo);
+
+        assertEquals(1, linhas.size());
+        assertEquals("João Feijó", linhas.getFirst().nome());
+        assertEquals("12345", linhas.getFirst().ra());
+        assertEquals("joao@alunos.utfpr.edu.br", linhas.getFirst().email());
     }
 
     private MockMultipartFile criarArquivoCsv(String conteudo) {
