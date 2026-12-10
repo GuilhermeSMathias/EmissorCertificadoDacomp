@@ -5,9 +5,15 @@
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
   flex: 0 0 520px;
   max-width: 520px;
-  overflow: hidden;
+  /* Nunca mais alto que a janela: o excedente rola por dentro do painel */
+  max-height: calc(100vh - 1.5rem);
+  max-height: calc(100dvh - 1.5rem);
+  overflow-x: hidden;
+  overflow-y: auto;
   padding: 1rem 1.1rem;
-  position: relative;
+  /* Acompanha a rolagem da página quando o formulário é mais alto que a janela */
+  position: sticky;
+  top: 0.75rem;
   transform: translateX(0) scale(1);
   transform-origin: right center;
   transition:
@@ -88,7 +94,8 @@
 
 .btn-ajuda-desktop-toggle {
   align-items: center;
-  background: rgba(255,255,255,0.05);
+  /* Fundo opaco com o mesmo tom de antes: o texto do guia passa por baixo ao rolar */
+  background: linear-gradient(rgba(255,255,255,0.05), rgba(255,255,255,0.05)), var(--panel-dark);
   border: 1px solid var(--border-color);
   border-radius: 6px;
   color: var(--text-secondary);
@@ -96,8 +103,11 @@
   display: flex;
   height: 34px;
   justify-content: center;
-  position: absolute;
-  right: 12px;
+  /* Fixo no topo do painel (que rola por dentro): sticky no canto direito, a 12px
+     das bordas; a margem inferior negativa devolve a altura ao conteúdo, que já
+     reserva a coluna do botão com padding-right: 42px */
+  margin: -4px calc(12px - 1.1rem) -30px auto;
+  position: sticky;
   top: 12px;
   transition: all 0.2s ease;
   width: 34px;
@@ -214,7 +224,7 @@
   box-shadow: 0 10px 25px rgba(0,0,0,0.5);
   max-height: calc(100dvh - 40px);
   max-width: 560px;
-  overflow: hidden;
+  overflow-y: auto;
   padding: 22px 20px;
   position: relative;
   width: 100%;
@@ -243,15 +253,16 @@
   .caixa-ajuda-desktop {
     flex-basis: min(500px, calc(100vw - 2rem));
     max-width: min(500px, calc(100vw - 2rem));
+    /* Sem espaço para ficar ao lado do formulário: flutua sobre ele, centralizado
+       na vertical dentro do .main-wrapper e sem nunca passar das bordas dele */
+    bottom: 0;
+    height: fit-content;
+    margin: auto 0;
+    max-height: min(100%, calc(100dvh - 1.5rem));
     position: absolute;
     right: 0.5rem;
-    top: 50%;
-    transform: translateY(-50%) scale(1);
+    top: 0;
     z-index: 30;
-  }
-
-  .caixa-ajuda-desktop.is-closed {
-    transform: translateY(-50%) translateX(18px) scale(0.98);
   }
 }
 
@@ -298,10 +309,6 @@
   .modal-content .conteudo-ajuda ul,
   .modal-content .conteudo-ajuda ol {
     font-size: 0.72rem;
-  }
-
-  .modal-content {
-    overflow-y: auto;
   }
 }
 
