@@ -15,7 +15,7 @@
 - 315 testes verdes (sem `contextLoads`); lint/build ok. Todo passo revisado pelo agente `revisor` (D-09). CA2–CA11 marcados; CA1 aguarda o P8.
 
 ## Próximo passo
-1. **P8 (desenvolvedor), com credenciais Google de teste:** `docker compose up -d`; `DB_URL=jdbc:postgresql://localhost:5432/casis`, `DB_USER=casis`, `DB_PASSWORD=casis_dev` no `secrets.properties`; `$env:JAVA_HOME = "C:\Program Files\Eclipse Adoptium\jdk-25.0.5.8-hotspot"` e `.\mvnw.cmd test "-Dtest=BackendApplicationTests"` (sem o JDK 25 a máquina pega o Java 8); um unitário + lote pequeno (normal, `EXTERNO`, RA de 11 → ERRO) em localhost; toast "RA muito longo" no unitário; `docker exec -it casis-postgres psql -U casis -d casis -c "select * from evento; select * from participante; select * from participacao;"`.
+1. **P8 (desenvolvedor), com credenciais Google de teste:** `docker compose up -d`; `DB_URL=jdbc:postgresql://localhost:5433/casis`, `DB_USER=casis`, `DB_PASSWORD=casis_dev` no `secrets.properties`; `$env:JAVA_HOME = "C:\Program Files\Eclipse Adoptium\jdk-25.0.5.8-hotspot"` e `.\mvnw.cmd test "-Dtest=BackendApplicationTests"` (sem o JDK 25 a máquina pega o Java 8); um unitário + lote pequeno (normal, `EXTERNO`, RA de 11 → ERRO) em localhost; toast "RA muito longo" no unitário; `docker exec -it casis-postgres psql -U casis -d casis -c "select * from evento; select * from participante; select * from participacao;"`.
 2. Depois do P8: marcar CA1, spec `concluída`, `/revisar` da branch inteira, `git push -u origin feature/F5-banco-dados`, descrição do PR (base = fork/`main`).
 
 ## Pendências / bloqueios
