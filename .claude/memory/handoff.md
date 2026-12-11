@@ -2,25 +2,26 @@
 
 > Sobrescrito a cada `/encerrar-sessao`. Lido no início de toda sessão.
 
-**Data:** 2026-11-27
-**Branch:** `feature/F5-banco-dados` (saiu do `main` do fork após o merge do PR #5 da F8). **Não enviada** ao `origin`.
+**Data:** 2026-12-10
+**Branch:** `feature/F5-banco-dados`, enviada ao `origin` nesta sessão; PR para o `main` do fork a abrir pela web.
 **Remotos:** `origin` = fork (GuilhermeSMathias/EmissorCertificadoDacomp), `upstream` = original
-**Spec em andamento:** [F5a-historico-no-banco.md](../specs/F5a-historico-no-banco.md), P1–P7 feitos; falta o **P8** (verificação manual do desenvolvedor).
+**Spec:** [F5a-historico-no-banco.md](../specs/F5a-historico-no-banco.md) **concluída** (P1–P8, CA1–CA11).
 
 ## O que foi feito
-- F5 dividida em F5a/F5b/F5c (D-08); spec e plano da F5a aprovados (`e76b208`, `27b0693`).
-- Banco: deps JPA/Flyway/PostgreSQL, `docker-compose.yml`, H2 nos testes (`8b2df09`); `V1` + entidades + repositórios (`1ef0aab`).
-- RA com no máximo 10 caracteres em todo o sistema (decisão do desenvolvedor, CA11): backend `6e86e12`, frontend sem `maxLength` `0e6f5f3`/`0ef9bb4`.
-- `HistoricoEmissaoService` (upsert numa transação, nunca lança) `66abe02`/`f5a1bfb`; lote e unitário gravam cada SUCESSO após o Sheets `ccf0177`/`6a16921`; memória `c7a6937`.
-- 315 testes verdes (sem `contextLoads`); lint/build ok. Todo passo revisado pelo agente `revisor` (D-09). CA2–CA11 marcados; CA1 aguarda o P8.
+- P8 verificado pelo desenvolvedor (banco Docker + credenciais de teste, conferido no pgAdmin); F5a concluída (`32861da`).
+- Docker local na porta **5433** (a 5432 é de um PostgreSQL 16 do Windows) `77c8fad`.
+- `fix(csv)`: CSV Windows-1252 lido certo (`DecodificadorCsv`) `a5372f0`; `fix(layout)`: página rola em vez de cortar `3d83496`.
+- `/revisar` da branch sem bloqueantes; ajustes: `try/catch` defensivo do histórico no `EmissaoService` (CA9), `connection-timeout` 5 s, `showSql = false` `01ebad6`; memória/spec `df7360d`. 327 testes verdes; lint/build ok.
 
 ## Próximo passo
-1. **P8 (desenvolvedor), com credenciais Google de teste:** `docker compose up -d`; `DB_URL=jdbc:postgresql://localhost:5433/casis`, `DB_USER=casis`, `DB_PASSWORD=casis_dev` no `secrets.properties`; `$env:JAVA_HOME = "C:\Program Files\Eclipse Adoptium\jdk-25.0.5.8-hotspot"` e `.\mvnw.cmd test "-Dtest=BackendApplicationTests"` (sem o JDK 25 a máquina pega o Java 8); um unitário + lote pequeno (normal, `EXTERNO`, RA de 11 → ERRO) em localhost; toast "RA muito longo" no unitário; `docker exec -it casis-postgres psql -U casis -d casis -c "select * from evento; select * from participante; select * from participacao;"`.
-2. Depois do P8: marcar CA1, spec `concluída`, `/revisar` da branch inteira, `git push -u origin feature/F5-banco-dados`, descrição do PR (base = fork/`main`).
+1. Abrir o PR pela web com a descrição gerada nesta sessão: *base repository* = `GuilhermeSMathias/EmissorCertificadoDacomp`, base `main` (não o upstream).
+2. Depois do merge: deploy da F5a (veja pendências) e escolher a próxima feature (F5b pelo roadmap, ou fatias da F7).
 
 ## Pendências / bloqueios
-- **Deploy da F5a:** criar banco no Neon e `DB_*` no Render (`?sslmode=require`) **antes** do backend; avisar a diretoria do limite de 10 caracteres do RA (junto com o aviso da F8).
-- **Deploy da F2, F4, F3 e F8 na produção oficial** ainda não confirmado (cabeçalho `data_fim` na planilha oficial; aviso da diretoria sobre RA obrigatório/`EXTERNO`). Render antes da Vercel.
-- **Concordância do certificado** ("promovida pelo … realizado em …") aguarda o texto final (backlog da F7).
+- **Deploy da F5a:** banco no Neon e `DB_*` no Render (`?sslmode=require`) **antes** do backend; avisar a diretoria do limite de 10 caracteres do RA (junto com o aviso da F8) e de que reemitir lotes antigos com acento em CSV Windows-1252 reenvia e-mail (apagar antes os PDFs com "�" no Drive).
+- **Credenciais Google:** o refresh token de teste venceu (`invalid_grant`) e o novo saiu sem o escopo `drive` (403). Gerar sempre com `drive spreadsheets gmail.send` e todas as caixas marcadas; conferir se o app OAuth **oficial** está em "In production" (em "Testing" o token vence em 7 dias).
+- **Deploy da F2, F4, F3 e F8 na produção oficial** ainda não confirmado (cabeçalho `data_fim` na planilha oficial). Render antes da Vercel.
+- **Concordância do certificado** aguarda o texto final (backlog da F7).
 - **`JAVA_HOME` no Windows:** o Claude usa `JAVA_HOME="/c/Program Files/Eclipse Adoptium/jdk-25.0.5.8-hotspot"` no Git Bash.
 - **CORS fixo** no `CertificadoController` bloqueia origens novas (a combinar).
+- Log do backend no console sai com acentos quebrados (cp850 do Windows); só cosmético.
