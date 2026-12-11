@@ -16,6 +16,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -74,6 +75,24 @@ public class EmissaoService {
 
     private ResultadoEmissaoDTO resultadoErroValidacao(LinhaValidadaDTO linha) {
         return new ResultadoEmissaoDTO(linha.nome(), linha.email(), StatusEmissao.ERRO, String.join("; ", linha.mensagens()));
+    }
+
+    /**
+     * Grava o envio no histórico do banco (F5a) sem nunca interromper a emissão (CA9).
+     * Defesa em profundidade: o {@link HistoricoEmissaoService#registrarEnvio} já nunca lança; se um dia lançar,
+     * a falha só é logada e o resultado da linha continua SUCESSO, porque o certificado já foi enviado.
+     * Sem {@code @Transactional} aqui: o histórico abre a própria transação (veja as armadilhas da F5a).
+     */
+    private void registrarHistoricoSemInterromper(String nome, String email, String ra, String curso,
+                                                  String nomeEvento, LocalDate dataInicio, LocalDate dataFim,
+                                                  Double cargaEvento, Double horas, TipoParticipacao tipo) {
+        try {
+            historicoService.registrarEnvio(nome, email, ra, curso, nomeEvento, dataInicio, dataFim,
+                    cargaEvento, horas, tipo);
+        } catch (Exception e) {
+            log.error("Exceção inesperada do histórico (o serviço não deveria lançar) para {} no evento '{}': {}. O certificado já foi enviado e o status segue SUCESSO.",
+                    nome, nomeEvento, e.getMessage(), e);
+        }
     }
 
     /**
@@ -156,7 +175,7 @@ public class EmissaoService {
 
                 // Registra no banco (F5a): carga do evento = a do formulário; horas e curso da linha (nulo para externo).
                 // Nunca lança: falha do banco é logada e a emissão segue, como no Sheets.
-                historicoService.registrarEnvio(aluno.getNome(), aluno.getEmail(), aluno.getRa(), linha.curso(),
+                registrarHistoricoSemInterromper(aluno.getNome(), aluno.getEmail(), aluno.getRa(), linha.curso(),
                         requestDTO.nomeEvento(), requestDTO.dataRealizacao(), requestDTO.dataFim(),
                         requestDTO.cargaHoraria(), linha.horas(), TipoParticipacao.OUVINTE);
 
@@ -218,7 +237,7 @@ public class EmissaoService {
 
             // Registra no banco (F5a): no unitário, horas = carga do formulário; curso já resolvido (nulo para externo).
             // Nunca lança: falha do banco é logada e a emissão segue, como no Sheets.
-            historicoService.registrarEnvio(aluno.getNome(), aluno.getEmail(), aluno.getRa(), curso,
+            registrarHistoricoSemInterromper(aluno.getNome(), aluno.getEmail(), aluno.getRa(), curso,
                     dto.nomeEvento(), dto.dataRealizacao(), dto.dataFim(),
                     dto.cargaHoraria(), dto.cargaHoraria(), TipoParticipacao.OUVINTE);
 

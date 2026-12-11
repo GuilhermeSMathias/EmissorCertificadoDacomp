@@ -26,7 +26,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * Testes do schema (Flyway sobre H2 no modo PostgreSQL, {@code ddl-auto=validate})
  * e dos repositórios do histórico de emissões (F5a, P2).
  */
-@DataJpaTest
+@DataJpaTest(showSql = false)
 @ActiveProfiles("test")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 class RepositoriosTest {

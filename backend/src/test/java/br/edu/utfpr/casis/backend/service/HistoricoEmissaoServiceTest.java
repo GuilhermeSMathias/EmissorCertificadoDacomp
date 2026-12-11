@@ -37,7 +37,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * serviço participa dela ({@code PROPAGATION_REQUIRED}). Por isso cada releitura é precedida de
  * {@code flush()} e {@code clear()}, para não ler do cache de primeiro nível.
  */
-@DataJpaTest
+@DataJpaTest(showSql = false)
 @ActiveProfiles("test")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({HistoricoEmissaoService.class, HistoricoEmissaoServiceTest.RelogioDeTeste.class})

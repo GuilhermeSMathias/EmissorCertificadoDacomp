@@ -725,6 +725,33 @@ class EmissaoServiceTest {
                 EVENTO, DATA, null, 2.0, 2.0, TipoParticipacao.OUVINTE);
     }
 
+    // CA9 no ponto de chamada (lote). O contrato do HistoricoEmissaoService é "nunca lança" (provado em
+    // HistoricoEmissaoServiceFalhaTest e HistoricoEmissaoServiceAtomicidadeTest). Defesa em profundidade: mesmo
+    // se o contrato for quebrado, o EmissaoService só loga e a linha continua SUCESSO (o e-mail já saiu).
+    @Test
+    void deveManterSucessoNoLoteQuandoHistoricoLancaMesmoComContratoNuncaLanca() {
+        prepararDrive(Set.of());
+        doThrow(new RuntimeException("Banco fora"))
+                .when(historicoService).registrarEnvio(eq("Ana Silva"), any(), any(), any(), any(), any(), any(), any(), any(), any());
+        String csv = """
+                Nome;RA;E-mail
+                Ana Silva;1;ana@alunos.utfpr.edu.br
+                Bruno Souza;2;bruno@alunos.utfpr.edu.br
+                """;
+
+        List<ResultadoEmissaoDTO> relatorio = emissaoService.processarEmissao(lote(csv, 2.0));
+
+        assertEquals(List.of(
+                new ResultadoEmissaoDTO("Ana Silva", "ana@alunos.utfpr.edu.br", StatusEmissao.SUCESSO, null),
+                new ResultadoEmissaoDTO("Bruno Souza", "bruno@alunos.utfpr.edu.br", StatusEmissao.SUCESSO, null)
+        ), relatorio);
+        // O e-mail e o Sheets da Ana saíram antes da falha do histórico
+        verify(emailService).enviarCertificado(eq("ana@alunos.utfpr.edu.br"), anyString(), anyString(), any());
+        verify(sheetsService).registrarEmissao(eq("Ana Silva"), any(), any(), any(), any(), any(), any());
+        verify(historicoService).registrarEnvio("Bruno Souza", "bruno@alunos.utfpr.edu.br", "2", "SI",
+                EVENTO, DATA, null, 2.0, 2.0, TipoParticipacao.OUVINTE);
+    }
+
     // CA7: horas da linha (ou a carga do formulário sem elas), carga do evento do formulário, curso da linha
     @Test
     void deveRegistrarHistoricoComHorasECursoDaLinhaECargaDoFormulario() {
@@ -850,6 +877,24 @@ class EmissaoServiceTest {
         assertEquals(new ResultadoEmissaoDTO("Ana Silva", "ana@alunos.utfpr.edu.br", StatusEmissao.ERRO, "Gmail indisponível"),
                 resultado);
         verifyNoInteractions(historicoService, sheetsService);
+    }
+
+    // CA9 no ponto de chamada (unitário). Mesmo caso do teste do lote: o contrato do HistoricoEmissaoService é
+    // "nunca lança"; se for quebrado, o EmissaoService só loga e o resultado continua SUCESSO.
+    @Test
+    void deveManterSucessoNoUnitarioQuandoHistoricoLancaMesmoComContratoNuncaLanca() {
+        prepararDrive(Set.of());
+        doThrow(new RuntimeException("Banco fora"))
+                .when(historicoService).registrarEnvio(any(), any(), any(), any(), any(), any(), any(), any(), any(), any());
+
+        ResultadoEmissaoDTO resultado = emissaoService.processarEmissaoIndividual(
+                unitario("Ana Silva", "ana@alunos.utfpr.edu.br", 2.0));
+
+        assertEquals(new ResultadoEmissaoDTO("Ana Silva", "ana@alunos.utfpr.edu.br", StatusEmissao.SUCESSO, null),
+                resultado);
+        verify(emailService).enviarCertificado(eq("ana@alunos.utfpr.edu.br"), anyString(), anyString(), any());
+        verify(sheetsService).registrarEmissao(eq("Ana Silva"), any(), any(), any(), any(), any(), any());
+        verify(historicoService).registrarEnvio(eq("Ana Silva"), any(), any(), any(), any(), any(), any(), any(), any(), any());
     }
 
     // CA6: externo no unitário grava RA EXTERNO e curso nulo
