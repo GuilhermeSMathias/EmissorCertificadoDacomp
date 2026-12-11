@@ -9,7 +9,7 @@ Atualize esta tabela sempre que uma spec mudar de status.
 | F2 | Planilha com horas por participante (lote com cargas horárias diferentes) | F1 | concluída | [F2-horas-por-participante.md](../specs/F2-horas-por-participante.md) |
 | F3 | Eventos longos: data de início e fim | — | concluída | [F3-eventos-longos.md](../specs/F3-eventos-longos.md) |
 | F4 | Gestão configurável (nome, sigla, cidade, fundo, cursos) e curso por participante na planilha | F2 | concluída | [F4-gestao-configuravel-e-curso.md](../specs/F4-gestao-configuravel-e-curso.md) |
-| F5a | Banco de dados (PostgreSQL no Neon, JPA, Flyway) e histórico: toda emissão SUCESSO grava evento, participante e participação; sem mudança na tela | F1 | em andamento | [F5a-historico-no-banco.md](../specs/F5a-historico-no-banco.md) |
+| F5a | Banco de dados (PostgreSQL no Neon, JPA, Flyway) e histórico: toda emissão SUCESSO grava evento, participante e participação; sem mudança na tela | F1 | concluída | [F5a-historico-no-banco.md](../specs/F5a-historico-no-banco.md) |
 | F5b | Cadastro de eventos pela tela (criar, listar, editar), endpoints protegidos por `X-API-KEY` | F5a | backlog | — |
 | F5c | Emissão a partir do banco: escolher evento cadastrado e emitir para os participantes dele; ativar `FonteDadosBancoStrategy` | F5b | backlog | — |
 | F6 | Check-in via QR Code com painel de aprovação e emissão em massa | F5a, F5b | backlog | — |
@@ -43,3 +43,7 @@ Vindos do `/revisar` da F3 (2026-11-27), nenhum bloqueante:
 Vindos do `/revisar` da F8 (2026-11-27): os 5 itens foram resolvidos na branch. Sobrou:
 - [ ] `EmissaoService` (lote): `.ra(RegistroAcademico.normalizar(linha.ra()))` ficou redundante desde que `LinhaValidadaDTO.ra` sai normalizado (`91e9ce7`). Inofensivo (`normalizar` é idempotente); simplificar para `linha.ra()` se quiser.
 - [ ] Frontend sem testes automatizados: `ehExterno` (`registroAcademico.js`), `validarFormulario` e o payload do unitário só têm verificação manual. Avaliar Vitest numa fatia própria.
+
+Vindos da análise do 403 do Drive (2026-12-10, causa: refresh token sem o escopo `drive`):
+- [ ] Traduzir erros do Google numa classe utilitária testável e mostrar a causa na tela: `ACCESS_TOKEN_SCOPE_INSUFFICIENT` → "token sem permissão (gere de novo com drive, spreadsheets e gmail.send)"; `invalid_grant` → "refresh token expirado ou revogado"; 404 na raiz → "pasta raiz não encontrada ou sem acesso". Hoje `GoogleDriveService.obterOuCriarPastaEvento` embrulha tudo em "Falha na comunicação com o Google Drive." e o `EmailService` diz só "Erro fatal…".
+- [ ] 403 por escopo no upload (`fazerUploadCertificado`), no Sheets (`registrarEmissao`) e no `listarArquivosNaPasta` não pode virar só log: abortar o lote ou aparecer no relatório (hoje o lote termina em SUCESSO sem planilha, e a anti-duplicação com lista vazia reenviaria e-mails).
