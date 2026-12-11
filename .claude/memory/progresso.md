@@ -47,3 +47,8 @@ Vindos do `/revisar` da F8 (2026-11-27): os 5 itens foram resolvidos na branch. 
 Vindos da análise do 403 do Drive (2026-12-10, causa: refresh token sem o escopo `drive`):
 - [ ] Traduzir erros do Google numa classe utilitária testável e mostrar a causa na tela: `ACCESS_TOKEN_SCOPE_INSUFFICIENT` → "token sem permissão (gere de novo com drive, spreadsheets e gmail.send)"; `invalid_grant` → "refresh token expirado ou revogado"; 404 na raiz → "pasta raiz não encontrada ou sem acesso". Hoje `GoogleDriveService.obterOuCriarPastaEvento` embrulha tudo em "Falha na comunicação com o Google Drive." e o `EmailService` diz só "Erro fatal…".
 - [ ] 403 por escopo no upload (`fazerUploadCertificado`), no Sheets (`registrarEmissao`) e no `listarArquivosNaPasta` não pode virar só log: abortar o lote ou aparecer no relatório (hoje o lote termina em SUCESSO sem planilha, e a anti-duplicação com lista vazia reenviaria e-mails).
+
+Vindos do `/revisar` da branch da F5a (2026-12-10), nenhum bloqueante:
+- [ ] `ParticipanteEntity`/`EventoEntity`: `criado_em`/`atualizado_em` usam `OffsetDateTime.now()` em vez do `Clock` injetado; por isso dois testes do `HistoricoEmissaoServiceTest` dependem de `Thread.sleep(20)`.
+- [ ] Nome do evento com espaço nas bordas: o banco faz `trim`, o Drive não (`EmissaoService` usa `nomeEvento` cru). "Semana " e "Semana" viram um evento no banco e duas pastas no Drive (anti-duplicação falha). Mexer na pasta é regra crítica: exige spec.
+- [ ] Validar no backend os tamanhos do banco (nome do evento e do participante até 255, e-mail até 320), como foi feito com o RA; hoje só a gravação do histórico falha, no log.
