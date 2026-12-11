@@ -9,19 +9,21 @@ Atualize esta tabela sempre que uma spec mudar de status.
 | F2 | Planilha com horas por participante (lote com cargas horárias diferentes) | F1 | concluída | [F2-horas-por-participante.md](../specs/F2-horas-por-participante.md) |
 | F3 | Eventos longos: data de início e fim | — | concluída | [F3-eventos-longos.md](../specs/F3-eventos-longos.md) |
 | F4 | Gestão configurável (nome, sigla, cidade, fundo, cursos) e curso por participante na planilha | F2 | concluída | [F4-gestao-configuravel-e-curso.md](../specs/F4-gestao-configuravel-e-curso.md) |
-| F5 | Banco de dados (PostgreSQL + JPA): eventos, participantes, histórico; ativar `FonteDadosBancoStrategy` | F1 | backlog | — |
-| F6 | Check-in via QR Code com painel de aprovação e emissão em massa | F5 | backlog | — |
+| F5a | Banco de dados (PostgreSQL no Neon, JPA, Flyway) e histórico: toda emissão SUCESSO grava evento, participante e participação; sem mudança na tela | F1 | concluída | [F5a-historico-no-banco.md](../specs/F5a-historico-no-banco.md) |
+| F5b | Cadastro de eventos pela tela (criar, listar, editar), endpoints protegidos por `X-API-KEY` | F5a | backlog | — |
+| F5c | Emissão a partir do banco: escolher evento cadastrado e emitir para os participantes dele; ativar `FonteDadosBancoStrategy` | F5b | backlog | — |
+| F6 | Check-in via QR Code com painel de aprovação e emissão em massa | F5a, F5b | backlog | — |
 | F7 | Qualidade e segurança: testes com mocks, validação de DTOs, tratamento de erros, autenticação | contínuo | backlog | — |
 | F8 | RA obrigatório: RA vazio vira ERRO no lote (hoje é AVISO, regra da F1) e o backend passa a exigir RA no unitário (hoje só o frontend exige); externos por RA = `EXTERNO` | F4 | concluída | [F8-ra-obrigatorio.md](../specs/F8-ra-obrigatorio.md) |
 
 ## Ordem sugerida
-F1 → F2 → F4 → F3 → F7 (em paralelo, em pequenas fatias) → F5 → F6
+F1 → F2 → F4 → F3 → F7 (em paralelo, em pequenas fatias) → F5a → F5b → F5c → F6
 
 ## Pontos em aberto (resolver na spec, perguntando ao dono do projeto)
 - ~~**F4:** "modelo de certificado"~~: resolvido em 2026-11-26 (gestão configurável + curso por linha; veja a spec).
 - ~~**F3:** período no certificado, carga total, semestre do Drive~~: resolvido em 2026-11-27 (veja a spec).
 - ~~**F8:** N/A no Sheets, trecho condicional do RA, externos~~: resolvido em 2026-11-27 (veja a spec).
-- **F5:** onde hospedar o PostgreSQL? Precisa de ferramenta de migração (Flyway)?
+- ~~**F5:** hospedagem do PostgreSQL e migração~~: resolvido em 2026-11-27 (Neon, Flyway + H2; F5 dividida em F5a/F5b/F5c, veja a spec da F5a).
 
 ## Backlog da F7 (fatias pequenas)
 Vindos do `/revisar` da F4 (2026-11-26), nenhum bloqueante:
@@ -41,3 +43,12 @@ Vindos do `/revisar` da F3 (2026-11-27), nenhum bloqueante:
 Vindos do `/revisar` da F8 (2026-11-27): os 5 itens foram resolvidos na branch. Sobrou:
 - [ ] `EmissaoService` (lote): `.ra(RegistroAcademico.normalizar(linha.ra()))` ficou redundante desde que `LinhaValidadaDTO.ra` sai normalizado (`91e9ce7`). Inofensivo (`normalizar` é idempotente); simplificar para `linha.ra()` se quiser.
 - [ ] Frontend sem testes automatizados: `ehExterno` (`registroAcademico.js`), `validarFormulario` e o payload do unitário só têm verificação manual. Avaliar Vitest numa fatia própria.
+
+Vindos da análise do 403 do Drive (2026-12-10, causa: refresh token sem o escopo `drive`):
+- [ ] Traduzir erros do Google numa classe utilitária testável e mostrar a causa na tela: `ACCESS_TOKEN_SCOPE_INSUFFICIENT` → "token sem permissão (gere de novo com drive, spreadsheets e gmail.send)"; `invalid_grant` → "refresh token expirado ou revogado"; 404 na raiz → "pasta raiz não encontrada ou sem acesso". Hoje `GoogleDriveService.obterOuCriarPastaEvento` embrulha tudo em "Falha na comunicação com o Google Drive." e o `EmailService` diz só "Erro fatal…".
+- [ ] 403 por escopo no upload (`fazerUploadCertificado`), no Sheets (`registrarEmissao`) e no `listarArquivosNaPasta` não pode virar só log: abortar o lote ou aparecer no relatório (hoje o lote termina em SUCESSO sem planilha, e a anti-duplicação com lista vazia reenviaria e-mails).
+
+Vindos do `/revisar` da branch da F5a (2026-12-10), nenhum bloqueante:
+- [ ] `ParticipanteEntity`/`EventoEntity`: `criado_em`/`atualizado_em` usam `OffsetDateTime.now()` em vez do `Clock` injetado; por isso dois testes do `HistoricoEmissaoServiceTest` dependem de `Thread.sleep(20)`.
+- [ ] Nome do evento com espaço nas bordas: o banco faz `trim`, o Drive não (`EmissaoService` usa `nomeEvento` cru). "Semana " e "Semana" viram um evento no banco e duas pastas no Drive (anti-duplicação falha). Mexer na pasta é regra crítica: exige spec.
+- [ ] Validar no backend os tamanhos do banco (nome do evento e do participante até 255, e-mail até 320), como foi feito com o RA; hoje só a gravação do histórico falha, no log.

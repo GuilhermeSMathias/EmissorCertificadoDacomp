@@ -30,7 +30,8 @@ final class ValidadorParticipantes {
      * Valida as linhas do CSV na ordem do arquivo.
      * <p>
      * Erros (a linha não é emitida), nesta ordem: nome vazio, e-mail vazio ou fora do padrão, e-mail repetido,
-     * RA não informado (F8), horas inválidas, curso inválido, participante externo com curso (F8).
+     * RA não informado (F8), RA com mais de {@link RegistroAcademico#TAMANHO_MAXIMO} caracteres (F5a),
+     * horas inválidas, curso inválido, participante externo com curso (F8).
      * Avisos (a linha é emitida), nesta ordem: homônimo que gera o mesmo nome de PDF, participante externo (F8).
      * Repetição e homônimo só são comparados com linhas anteriores que serão emitidas.
      * <p>
@@ -39,6 +40,7 @@ final class ValidadorParticipantes {
      * emitida se a coluna {@code Curso} estiver vazia ou ausente; com a coluna preenchida, válida ou não, vira o
      * erro "Participante externo não tem curso". O curso do externo não é resolvido nem herda o curso padrão do
      * formulário: {@code curso} e {@code cursoTexto} vão nulos e {@code cursoDoFormulario} vai {@code false}.
+     * O RA tem no máximo {@link RegistroAcademico#TAMANHO_MAXIMO} caracteres, contados sem os espaços das bordas (F5a).
      * O {@code ra} da linha validada vem normalizado por {@link RegistroAcademico#normalizar} (externo sai {@code EXTERNO}).
      * <p>
      * Horas (F2): a coluna {@code Horas} preenchida prevalece; célula vazia ou coluna ausente usa a carga do formulário.
@@ -101,6 +103,8 @@ final class ValidadorParticipantes {
 
             if (linha.ra() == null || linha.ra().isBlank()) {
                 erros.add("RA não informado");
+            } else if (RegistroAcademico.excedeTamanho(linha.ra())) {
+                erros.add("RA com mais de " + RegistroAcademico.TAMANHO_MAXIMO + " caracteres");
             }
 
             if (horas == null) {
@@ -219,12 +223,14 @@ final class ValidadorParticipantes {
      * Interrompe no primeiro problema encontrado, nesta ordem: nome, e-mail, RA.
      * <p>
      * RA (F8): obrigatório, sem validação de formato. Participante externo usa {@link RegistroAcademico#EXTERNO}.
+     * Desde a F5a, o RA tem no máximo {@link RegistroAcademico#TAMANHO_MAXIMO} caracteres, contados sem os espaços das bordas.
      *
      * @param nome nome do participante.
      * @param email e-mail do participante.
      * @param ra RA do participante, ou {@link RegistroAcademico#EXTERNO} para participante externo.
      * @throws DadosInvalidosException se o nome estiver vazio, o e-mail ausente ou fora do padrão,
-     *                                 ou o RA nulo ou em branco.
+     *                                 ou o RA nulo, em branco ou com mais de
+     *                                 {@link RegistroAcademico#TAMANHO_MAXIMO} caracteres.
      */
     static void validarParticipante(String nome, String email, String ra) {
         if (nome == null || nome.isBlank()) {
@@ -238,6 +244,10 @@ final class ValidadorParticipantes {
         }
         if (ra == null || ra.isBlank()) {
             throw new DadosInvalidosException("O RA do participante é obrigatório. Para participante externo, use EXTERNO.");
+        }
+        if (RegistroAcademico.excedeTamanho(ra)) {
+            throw new DadosInvalidosException("O RA do participante deve ter no máximo "
+                    + RegistroAcademico.TAMANHO_MAXIMO + " caracteres.");
         }
     }
 

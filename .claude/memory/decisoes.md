@@ -31,3 +31,19 @@
 - **Decisão:** nome, sigla, cidade, fundo e cursos em `certificado.*` (`GestaoProperties`), sobrescrevíveis por variável de ambiente. O frontend mantém textos DACOMP fixos e a lista de cursos duplicada em `frontend/src/cursos.js` (sem endpoint de configuração).
 - **Motivo:** troca de gestão sem mexer em Java/HTML no backend; um endpoint de configuração para o frontend não se pagava com dois cursos.
 - **Revisitar se:** os cursos mudarem com frequência ou houver mais de uma gestão usando o sistema.
+
+## D-07 — Participante externo marcado no próprio RA (`EXTERNO`), sem campo novo (2026-11-27)
+- **Contexto:** a F8 tornou o RA obrigatório, mas palestrantes e alunos de outras instituições não têm RA.
+- **Decisão:** o valor `EXTERNO` (sem diferenciar maiúsculas) na célula/campo do RA marca o externo. Sem coluna `Tipo` nem campo novo nos DTOs; no unitário, um checkbox no frontend envia `EXTERNO`. Externo não tem curso (com curso é erro/400). Regra em `RegistroAcademico` (backend) e `registroAcademico.js` (frontend).
+- **Motivo:** contrato HTTP e formato do CSV inalterados; a diretoria só aprende uma convenção.
+- **Revisitar se:** surgirem outros tipos de participante (ex.: palestrante com texto próprio no certificado) ou na F5, quando o banco puder ter um campo de tipo.
+
+## D-08 — F5 dividida; PostgreSQL no Neon com Flyway, histórico sem bloquear a emissão (2026-11-27)
+- **Contexto:** a F5 (banco, eventos, participantes, histórico, emissão pelo banco) não cabia numa spec.
+- **Decisão:** dividir em F5a (banco + histórico das emissões, sem mudar a tela), F5b (cadastro de eventos) e F5c (emissão a partir do banco). PostgreSQL no **Neon** (free tier que não expira), schema por **Flyway** com `ddl-auto=validate`, testes com **H2** em modo PostgreSQL (sem Docker) e Docker só para dev local. O banco é obrigatório na inicialização. O Sheets continua, sem importar o histórico antigo. Só SUCESSO grava; evento por nome + data de início, participante pelo e-mail em minúsculas. Falha do banco é logada e não interrompe a emissão. Junto, o RA passou a ter no máximo 10 caracteres em todo o sistema.
+- **Motivo:** fatias pequenas e revisáveis; Render Postgres free expira em ~30 dias e Supabase pausa; H2 evita exigir Docker na suíte; a emissão (e-mail real) não pode depender da disponibilidade do banco.
+- **Revisitar se:** o banco virar fonte da anti-duplicação ou da emissão (F5c), quando uma falha silenciosa deixa de ser aceitável; ou se as diferenças H2 × PostgreSQL começarem a esconder bugs (aí, Testcontainers).
+
+## D-09 — Claude orquestra; todo passo passa pelo agente `revisor` antes do commit (2026-11-27)
+- **Decisão:** a sessão principal delega a implementação (`dev-backend`, `dev-frontend`, `testador`) e chama **sempre** o `revisor` (somente leitura) sobre o diff de cada passo, inclusive frontend e ajustes feitos pela própria sessão. Achados bloqueantes são corrigidos antes do commit; decisões de produto vão ao desenvolvedor; o que fica para depois é registrado na seção 10 da spec.
+- **Motivo:** pedido do desenvolvedor; na F5a a revisão por passo pegou problemas reais (RA não normalizado, `maxLength` cortando RA colado, CA9 sem cobertura).

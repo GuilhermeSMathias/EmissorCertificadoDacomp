@@ -3,8 +3,10 @@
    ========================================================================== */
 #root {
   width: 100%;
-  height: 100dvh;
-  min-height: 0;
+  /* Altura mínima da janela: centraliza quando sobra espaço e cresce (com rolagem
+     da página) quando o conteúdo é mais alto que a janela */
+  min-height: 100vh;
+  min-height: 100dvh;
 
   /* Flexbox para centralizar tudo na tela */
   display: flex;
@@ -13,7 +15,6 @@
   align-items: center;
   gap: 0.75rem; /* Espaço de respiro entre o container do form e o footer */
   padding: 0.75rem;
-  overflow: hidden;
 
   position: relative;
 
@@ -34,9 +35,7 @@
   align-items: center;
   width: 100%;
   max-width: min(1180px, 100%);
-  flex: 1;
-  min-height: 0;
-  overflow: hidden;
+  flex: 1 0 auto; /* Ocupa a altura livre, mas nunca encolhe abaixo do conteúdo */
   position: relative;
 }
 
@@ -49,11 +48,22 @@
   width: 100%;
   max-width: 560px; /* Não deixa o form esticar infinitamente em telas ultrawide */
   flex: 0 1 560px;
-  max-height: none;
-  overflow: visible;
+  min-width: 0; /* Deixa a tabela rolar por dentro em vez de alargar o cartão */
   border-top: 4px solid var(--accent-primary);
   z-index: 10;
   animation: fadeIn 0.3s ease-in; /* Animação de entrada suave */
+}
+
+/* Prévia e relatório: cartão mais largo para a tabela respirar (sem o painel de ajuda ao lado) */
+.casis-container:has(.results-area) {
+  max-width: 820px;
+}
+
+/* Só no layout em linha: em coluna (até 850px) o flex-basis viraria a altura do cartão */
+@media (min-width: 851px) {
+  .casis-container:has(.results-area) {
+    flex-basis: 820px;
+  }
 }
 
 /* ==========================================================================
@@ -392,7 +402,7 @@
 /* Invólucro da tabela para permitir rolagem vertical caso haja muitos alunos */
 .table-wrapper {
   max-height: 300px;
-  overflow-y: auto;
+  overflow: auto; /* Vertical com muitos alunos; horizontal em telas estreitas */
   border: 1px solid var(--border-color);
   border-radius: 6px;
   margin-bottom: 1.5rem;
@@ -584,7 +594,6 @@
   .casis-container {
     width: 100%;
     flex: 0 1 auto;
-    max-height: none;
     padding: 1.15rem;
   }
 
@@ -595,20 +604,6 @@
   .dropzone {
     margin-bottom: 1rem;
     padding: 1.15rem 1rem;
-  }
-}
-
-@media (max-width: 600px), (max-width: 850px) and (max-height: 720px) {
-  #root {
-    height: auto;
-    min-height: 100dvh;
-    overflow: visible;
-  }
-
-  .main-wrapper {
-    flex: 0 0 auto;
-    min-height: auto;
-    overflow: visible;
   }
 }
 

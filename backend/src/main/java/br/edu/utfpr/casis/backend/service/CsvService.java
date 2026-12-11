@@ -12,11 +12,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.BufferedReader;
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.io.InputStreamReader;
 import java.io.Reader;
-import java.nio.charset.StandardCharsets;
+import java.io.StringReader;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.List;
@@ -64,10 +62,10 @@ public class CsvService {
         log.info("Iniciando a extração de alunos a partir de arquivo CSV.");
 
         try {
-            byte[] conteudoCsv = arquivoCsv.getBytes();
+            String conteudoCsv = DecodificadorCsv.decodificar(arquivoCsv.getBytes());
             char delimitador = identificarDelimitador(conteudoCsv);
 
-            try (Reader reader = new InputStreamReader(new ByteArrayInputStream(conteudoCsv), StandardCharsets.UTF_8);
+            try (Reader reader = new StringReader(conteudoCsv);
                  CSVReader csvReader = new CSVReaderBuilder(reader)
                          .withCSVParser(new CSVParserBuilder().withSeparator(delimitador).build())
                          .build()) {
@@ -134,10 +132,10 @@ public class CsvService {
         log.info("Iniciando a leitura de linhas brutas do CSV.");
 
         try {
-            byte[] conteudoCsv = arquivoCsv.getBytes();
+            String conteudoCsv = DecodificadorCsv.decodificar(arquivoCsv.getBytes());
             char delimitador = identificarDelimitador(conteudoCsv);
 
-            try (Reader reader = new InputStreamReader(new ByteArrayInputStream(conteudoCsv), StandardCharsets.UTF_8);
+            try (Reader reader = new StringReader(conteudoCsv);
                  CSVReader csvReader = new CSVReaderBuilder(reader)
                          .withCSVParser(new CSVParserBuilder().withSeparator(delimitador).build())
                          .build()) {
@@ -200,8 +198,8 @@ public class CsvService {
         return indice != -1 && celulas.length > indice ? celulas[indice].trim() : null;
     }
 
-    private char identificarDelimitador(byte[] conteudoCsv) throws IOException {
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(new ByteArrayInputStream(conteudoCsv), StandardCharsets.UTF_8))) {
+    private char identificarDelimitador(String conteudoCsv) throws IOException {
+        try (BufferedReader reader = new BufferedReader(new StringReader(conteudoCsv))) {
             String linha;
             while ((linha = reader.readLine()) != null) {
                 if (linha.trim().isEmpty()) {
@@ -313,6 +311,7 @@ public class CsvService {
      */
     private String normalizarString(String str) {
         if (str == null) return "";
+        // Defesa: o DecodificadorCsv já remove o BOM do início do arquivo.
         String minuscula = str.replace("\uFEFF", "").trim().toLowerCase();
         // Normaliza e remove os diacríticos (acentos, cedilha, etc)
         return Normalizer.normalize(minuscula, Normalizer.Form.NFD)

@@ -275,6 +275,59 @@ class ValidadorParticipantesTest {
         }
     }
 
+    // ---------- RA com no máximo 10 caracteres (F5a: CA11) ----------
+
+    @Test
+    void deveAceitarRaComAteDezCaracteresContadosSemAsBordas() {
+        List<LinhaValidadaDTO> resultado = validar(List.of(
+                new LinhaCsv(2, "Ana Silva", "ana@alunos.utfpr.edu.br", "1234567890", null),
+                new LinhaCsv(3, "Bruno Souza", "bruno@alunos.utfpr.edu.br", "  a1234567  ", null),
+                new LinhaCsv(4, "Carla Lima", "carla@alunos.utfpr.edu.br", "   1234567890   ", null)
+        ));
+
+        for (LinhaValidadaDTO linha : resultado) {
+            assertEquals(SituacaoLinha.VALIDA, linha.situacao());
+            assertEquals(List.of(), linha.mensagens());
+        }
+        assertEquals("a1234567", resultado.get(1).ra());
+    }
+
+    @Test
+    void deveAceitarExternoQuandoLimiteDoRa() {
+        List<LinhaValidadaDTO> resultado = validar(List.of(
+                new LinhaCsv(2, "Ana Silva", "ana@alunos.utfpr.edu.br", "EXTERNO", null),
+                new LinhaCsv(3, "Bruno Souza", "bruno@alunos.utfpr.edu.br", " externo ", null)
+        ));
+
+        for (LinhaValidadaDTO linha : resultado) {
+            assertEquals(SituacaoLinha.AVISO, linha.situacao());
+            assertEquals(List.of("Participante externo"), linha.mensagens());
+        }
+    }
+
+    @Test
+    void deveMarcarRaComMaisDeDezCaracteresComoErro() {
+        LinhaValidadaDTO linha = validarUma(new LinhaCsv(2, "Ana Silva", "ana@alunos.utfpr.edu.br", "12345678901", null));
+
+        assertEquals(SituacaoLinha.ERRO, linha.situacao());
+        assertEquals(List.of("RA com mais de 10 caracteres"), linha.mensagens());
+    }
+
+    @Test
+    void deveColocarRaLongoDepoisDoEmailEAntesDasHoras() {
+        LinhaValidadaDTO linha = validarUma(new LinhaCsv(2, "Ana Silva", "ana@utfpr", " 12345678901 ", "abc"));
+
+        assertEquals(List.of("E-mail inválido: ana@utfpr", "RA com mais de 10 caracteres", "Horas inválidas: abc"),
+                linha.mensagens());
+    }
+
+    @Test
+    void naoDeveMarcarRaLongoQuandoRaVazio() {
+        LinhaValidadaDTO linha = validarUma(new LinhaCsv(2, "Ana Silva", "ana@alunos.utfpr.edu.br", "             ", null));
+
+        assertEquals(List.of("RA não informado"), linha.mensagens());
+    }
+
     @Test
     void deveAcumularRaVazioComEmailInvalido() {
         LinhaValidadaDTO linha = validarUma(new LinhaCsv(2, "Ana Silva", "ana@utfpr", "", "abc"));
@@ -496,6 +549,21 @@ class ValidadorParticipantesTest {
             assertMensagem("O RA do participante é obrigatório. Para participante externo, use EXTERNO.",
                     () -> ValidadorParticipantes.validarParticipante("Ana Silva", "ana@alunos.utfpr.edu.br", ra));
         }
+    }
+
+    @Test
+    void deveRecusarRaDoParticipanteComMaisDeDezCaracteres() { // F5a: CA11
+        for (String ra : new String[]{"12345678901", " 12345678901 "}) {
+            assertMensagem("O RA do participante deve ter no máximo 10 caracteres.",
+                    () -> ValidadorParticipantes.validarParticipante("Ana Silva", "ana@alunos.utfpr.edu.br", ra));
+        }
+    }
+
+    @Test
+    void deveAceitarRaDoParticipanteComDezCaracteres() { // F5a: CA11
+        assertDoesNotThrow(() -> ValidadorParticipantes.validarParticipante("Ana Silva", "ana@alunos.utfpr.edu.br", "1234567890"));
+        assertDoesNotThrow(() -> ValidadorParticipantes.validarParticipante("Ana Silva", "ana@alunos.utfpr.edu.br", "  1234567890  "));
+        assertDoesNotThrow(() -> ValidadorParticipantes.validarParticipante("Ana Silva", "ana@alunos.utfpr.edu.br", "a1234567"));
     }
 
     @Test

@@ -40,7 +40,9 @@ body {
   background-color: var(--bg-dark);
   color: var(--text-primary);
   font-family: var(--sans), sans-serif;
-  overflow: hidden;
+  /* A página rola na vertical quando o conteúdo não cabe na janela; a horizontal
+     fica escondida para as animações do painel de ajuda não criarem barra lateral */
+  overflow-x: hidden;
 
   /* Renderização de fonte mais suave nas telas modernas */
   text-rendering: optimizeLegibility;
@@ -48,23 +50,8 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-html, body {
-  height: 100%;
-}
-
 body.modal-open {
   overflow: hidden;
-}
-
-@media (max-width: 600px), (max-width: 850px) and (max-height: 720px) {
-  body {
-    overflow-x: hidden;
-    overflow-y: auto;
-  }
-
-  body.modal-open {
-    overflow: hidden;
-  }
 }
 
 /* ==========================================================================

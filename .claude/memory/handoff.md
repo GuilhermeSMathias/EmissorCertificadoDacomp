@@ -2,24 +2,26 @@
 
 > Sobrescrito a cada `/encerrar-sessao`. Lido no início de toda sessão.
 
-**Data:** 2026-11-27
-**Branch:** `main`, sincronizada com o merge da F3 (PR #4, `e9c204c`). Próxima feature ainda sem branch.
+**Data:** 2026-12-10
+**Branch:** `feature/F5-banco-dados`, enviada ao `origin` nesta sessão; PR para o `main` do fork a abrir pela web.
 **Remotos:** `origin` = fork (GuilhermeSMathias/EmissorCertificadoDacomp), `upstream` = original
-**Spec em andamento:** nenhuma.
+**Spec:** [F5a-historico-no-banco.md](../specs/F5a-historico-no-banco.md) **concluída** (P1–P8, CA1–CA11).
 
 ## O que foi feito
-- F3 (eventos longos: `dataFim` opcional, período compacto no certificado, coluna `data_fim` no Sheets, limite de 366 dias) concluída: P1–P9, de `96e3e5b` a `c3bb8be`. A pasta do Drive continua pela data de início, protegida por testes.
-- `/revisar`: `data_fim` vazia também com fim = início (`1b29645`); itens 3–5 no backlog da F7 (`782ecd8`).
-- `/code-review`: mensagem do limite sem ambiguidade (`02bf1f2`); aviso no guia e armadilha "período errado não se corrige reemitindo" (`a28bd76`).
-- 200 testes verdes; `contextLoads` e teste manual em localhost ok (rodados pelo desenvolvedor).
+- P8 verificado pelo desenvolvedor (banco Docker + credenciais de teste, conferido no pgAdmin); F5a concluída (`32861da`).
+- Docker local na porta **5433** (a 5432 é de um PostgreSQL 16 do Windows) `77c8fad`.
+- `fix(csv)`: CSV Windows-1252 lido certo (`DecodificadorCsv`) `a5372f0`; `fix(layout)`: página rola em vez de cortar `3d83496`.
+- `/revisar` da branch sem bloqueantes; ajustes: `try/catch` defensivo do histórico no `EmissaoService` (CA9), `connection-timeout` 5 s, `showSql = false` `01ebad6`; memória/spec `df7360d`. 327 testes verdes; lint/build ok.
 
 ## Próximo passo
-1. Escolher com o desenvolvedor: **F8** (RA obrigatório, pequena) ou uma fatia da **F7** (backlog em `progresso.md`, agora com 8 itens). Para F8, rodar `/nova-spec F8` começando pelos pontos em aberto de `progresso.md`.
-2. Rodar Maven com `$env:JAVA_HOME = "C:\Program Files\Eclipse Adoptium\jdk-25.0.5.8-hotspot"` e a suíte sem o `contextLoads` (comando em `armadilhas.md`).
+1. Abrir o PR pela web com a descrição gerada nesta sessão: *base repository* = `GuilhermeSMathias/EmissorCertificadoDacomp`, base `main` (não o upstream).
+2. Depois do merge: deploy da F5a (veja pendências) e escolher a próxima feature (F5b pelo roadmap, ou fatias da F7).
 
 ## Pendências / bloqueios
-- **Deploy da F2, F4 e F3 na produção oficial** não confirmado. Antes: acrescentar o cabeçalho `data_fim` (7ª coluna) na planilha oficial. Ordem: Render antes da Vercel. Dados da gestão podem ser sobrescritos por `CERTIFICADO_*` no Render.
-- **Concordância do certificado** ("promovida pelo … realizado em …") aguarda o texto final do desenvolvedor (backlog da F7).
-- **`JAVA_HOME` no Windows:** o desenvolvedor ia configurar de vez (variável de usuário + `%JAVA_HOME%\bin` no topo do `Path`); não confirmado.
-- **Deploy próprio adiado** (testes só em localhost). Quando retomar: backend no Render (Docker, root `backend`, `SPRING_PROFILES_ACTIVE=prod`, `PORT=8080`, variáveis do `application-prod.properties`; pasta raiz = `DRIVE_PASTA_RAIZ_ID`) e frontend na Vercel (root `frontend`, `VITE_API_URL` sem barra final).
-- **CORS bloqueia o deploy próprio:** `@CrossOrigin` fixo em `https://sistema-casis.vercel.app/` e `http://localhost:5173` no `CertificadoController`. Precisa de origens configuráveis (a combinar).
+- **Deploy da F5a:** banco no Neon e `DB_*` no Render (`?sslmode=require`) **antes** do backend; avisar a diretoria do limite de 10 caracteres do RA (junto com o aviso da F8) e de que reemitir lotes antigos com acento em CSV Windows-1252 reenvia e-mail (apagar antes os PDFs com "�" no Drive).
+- **Credenciais Google:** o refresh token de teste venceu (`invalid_grant`) e o novo saiu sem o escopo `drive` (403). Gerar sempre com `drive spreadsheets gmail.send` e todas as caixas marcadas; conferir se o app OAuth **oficial** está em "In production" (em "Testing" o token vence em 7 dias).
+- **Deploy da F2, F4, F3 e F8 na produção oficial** ainda não confirmado (cabeçalho `data_fim` na planilha oficial). Render antes da Vercel.
+- **Concordância do certificado** aguarda o texto final (backlog da F7).
+- **`JAVA_HOME` no Windows:** o Claude usa `JAVA_HOME="/c/Program Files/Eclipse Adoptium/jdk-25.0.5.8-hotspot"` no Git Bash.
+- **CORS fixo** no `CertificadoController` bloqueia origens novas (a combinar).
+- Log do backend no console sai com acentos quebrados (cp850 do Windows); só cosmético.
